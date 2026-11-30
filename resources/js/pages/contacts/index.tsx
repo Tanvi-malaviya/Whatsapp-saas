@@ -117,7 +117,10 @@ export default function ContactsList({
         if (filters?.label !== undefined && filters.label !== selectedLabel) {
             setSelectedLabel(filters.label);
         }
-    }, [filters?.search, filters?.label]);
+        if (filters?.per_page !== undefined && filters.per_page !== pageSize) {
+            setPageSize(filters.per_page);
+        }
+    }, [filters?.search, filters?.label, filters?.per_page]);
 
     const navigateWithFilters = (overrides: {
         search?: string;
@@ -128,14 +131,15 @@ export default function ContactsList({
         if (!isServerPaginated) return;
         const nextSearch = overrides.search !== undefined ? overrides.search : searchTerm;
         const nextLabel = overrides.label !== undefined ? overrides.label : selectedLabel;
-        const nextPage = overrides.page !== undefined ? overrides.page : 1;
+        const nextPage = overrides.page !== undefined ? overrides.page : currentPage;
         const nextPerPage = overrides.per_page !== undefined ? overrides.per_page : pageSize;
 
-        const query: Record<string, any> = {};
+        const query: Record<string, any> = {
+            page: nextPage,
+            per_page: nextPerPage,
+        };
         if (nextSearch && nextSearch.trim()) query.search = nextSearch.trim();
         if (nextLabel && nextLabel !== 'ALL') query.label = nextLabel;
-        if (nextPage > 1) query.page = nextPage;
-        if (nextPerPage !== 25) query.per_page = nextPerPage;
 
         router.get('/contacts', query, {
             preserveState: true,
@@ -152,7 +156,7 @@ export default function ContactsList({
             return;
         }
         const timer = setTimeout(() => {
-            navigateWithFilters({ search: searchTerm, page: 1 });
+            navigateWithFilters({ search: searchTerm, page: 1, per_page: pageSize });
         }, 400);
         return () => clearTimeout(timer);
     }, [searchTerm]);
@@ -161,7 +165,7 @@ export default function ContactsList({
         const nextLabel = selectedLabel.toLowerCase() === tag.toLowerCase() ? 'ALL' : tag;
         setSelectedLabel(nextLabel);
         if (isServerPaginated) {
-            navigateWithFilters({ label: nextLabel, page: 1 });
+            navigateWithFilters({ label: nextLabel, page: 1, per_page: pageSize });
         } else {
             setCurrentPage(1);
         }
@@ -170,7 +174,7 @@ export default function ContactsList({
     const handlePageChange = (page: number) => {
         setCurrentPage(page);
         if (isServerPaginated) {
-            navigateWithFilters({ page });
+            navigateWithFilters({ page, per_page: pageSize });
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -580,10 +584,13 @@ export default function ContactsList({
     }, [isServerPaginated, contacts, searchTerm, selectedLabel]);
 
     const displayedContacts = useMemo(() => {
-        if (isServerPaginated) return contacts;
+        const list = paginatedContacts?.data ?? contacts;
+        if (isServerPaginated) {
+            return list.slice(0, pageSize);
+        }
         const start = (currentPage - 1) * pageSize;
         return clientFiltered.slice(start, start + pageSize);
-    }, [isServerPaginated, contacts, clientFiltered, currentPage, pageSize]);
+    }, [isServerPaginated, paginatedContacts, contacts, clientFiltered, currentPage, pageSize]);
 
     const totalMatching = isServerPaginated
         ? (paginatedContacts?.total ?? totalCount ?? contacts.length)

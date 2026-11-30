@@ -322,7 +322,10 @@ export default function ChatHistory({ initialSessions = [] }: ChatHistoryProps) 
                                 setCurrentPage(p);
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            onPageSizeChange={setPageSize}
+                            onPageSizeChange={(newSize) => {
+                            setPageSize(newSize);
+                            setCurrentPage(1);
+                        }}
                             pageSizeOptions={[10, 20, 50, 100]}
                             itemLabel="conversations"
                         />

@@ -307,7 +307,10 @@ export default function SystemLogsPage({
                                     setWebhookPage(p);
                                     window.scrollTo({ top: 0, behavior: 'smooth' });
                                 }}
-                                onPageSizeChange={setWebhookPageSize}
+                                onPageSizeChange={(newSize) => {
+                                    setWebhookPageSize(newSize);
+                                    setWebhookPage(1);
+                                }}
                                 pageSizeOptions={[10, 15, 30, 50]}
                                 itemLabel="events"
                             />
@@ -420,7 +423,10 @@ export default function SystemLogsPage({
                                     setAuditPage(p);
                                     window.scrollTo({ top: 0, behavior: 'smooth' });
                                 }}
-                                onPageSizeChange={setAuditPageSize}
+                                onPageSizeChange={(newSize) => {
+                                    setAuditPageSize(newSize);
+                                    setAuditPage(1);
+                                }}
                                 pageSizeOptions={[10, 15, 30, 50]}
                                 itemLabel="logs"
                             />
