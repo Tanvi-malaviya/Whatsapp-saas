@@ -28,7 +28,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 
 type Contact = {
     id: string;
@@ -238,7 +238,7 @@ export default function ContactsList({
 
             const firstLine = lines[0].toLowerCase();
             const dataLines = firstLine.includes('phone') || firstLine.includes('name') ? lines.slice(1) : lines;
-            const parsedContacts: { name: string; phone: string }[] = [];
+            const parsedContacts: { name: string; phone: string; label?: string }[] = [];
 
             for (const line of dataLines) {
                 const parts = line.split(',').map((p) => p.trim());
@@ -459,7 +459,7 @@ export default function ContactsList({
     });
 
     // When searching, sort matching contacts so exact/direct matches come first at the very top
-    const sortedFiltered = React.useMemo(() => {
+    const sortedFiltered = useMemo(() => {
         if (!searchTerm.trim()) return filtered;
         const q = searchTerm.toLowerCase().trim();
         return [...filtered].sort((a, b) => {
