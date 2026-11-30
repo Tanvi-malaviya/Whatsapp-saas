@@ -1431,6 +1431,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('settings/billing/checkout', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'checkout'])->middleware('throttle:10,1');
     Route::post('settings/billing/verify', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'verify']);
     Route::put('settings/billing/profile', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'profile']);
+    Route::post('settings/billing/auto-renew', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'toggleAutoRenew'])->name('settings.billing.auto-renew');
     Route::get('settings/billing/invoices/{id}', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'download']);
 
     Route::post('/workspace/switch/{organization}', [\App\Modules\Foundation\Http\Controllers\WorkspaceController::class, 'switch'])->name('workspace.switch');

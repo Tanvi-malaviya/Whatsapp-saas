@@ -56,6 +56,7 @@ class BillingController extends Controller
             'invoices' => BillingInvoice::where('plan', '!=', 'wallet_recharge')->latest()->limit(50)->get(),
             'profile' => [...($org->metadata['billing_profile'] ?? []), 'name' => $org->name, 'billing_email' => $org->billing_email],
             'checkoutReady' => $this->checkoutReady(),
+            'autoRenew' => (bool) ($org->metadata['auto_renew'] ?? false),
         ]);
     }
 
@@ -100,6 +101,26 @@ class BillingController extends Controller
         $org->update(['billing_email' => $data['billing_email'], 'metadata' => $meta]);
 
         return response()->json(['success' => true]);
+    }
+
+    public function toggleAutoRenew(Request $request)
+    {
+        $validated = $request->validate([
+            'enabled' => 'required|boolean',
+        ]);
+
+        $org = TenantContext::get();
+        $meta = $org->metadata ?? [];
+        $meta['auto_renew'] = (bool) $validated['enabled'];
+        $org->update(['metadata' => $meta]);
+
+        return response()->json([
+            'success' => true,
+            'auto_renew' => (bool) $validated['enabled'],
+            'message' => $validated['enabled']
+                ? 'Auto-Pay / Auto-Renew has been enabled for your annual subscription.'
+                : 'Auto-Pay / Auto-Renew has been disabled.',
+        ]);
     }
 
     public function checkout(Request $request)
