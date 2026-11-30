@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { CheckCircle2, CreditCard, ExternalLink, RefreshCw } from 'lucide-react';
+import { CheckCircle2, CreditCard, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { BillingNotice } from '@/components/billing/billing-notice';
@@ -36,7 +36,6 @@ type Props = {
     invoices: Invoice[];
     profile: BillingProfile;
     checkoutReady: boolean;
-    autoRenew?: boolean;
 };
 
 export default function Subscription({
@@ -50,7 +49,6 @@ export default function Subscription({
     invoices,
     profile,
     checkoutReady,
-    autoRenew = false,
 }: Props) {
     const { busy, notice, checkout } = useCheckout();
     const [details, setDetails] = useState({
@@ -60,39 +58,11 @@ export default function Subscription({
     });
     const [saving, setSaving] = useState(false);
     const [profileNotice, setProfileNotice] = useState<Notice | null>(null);
-    const [autoRenewState, setAutoRenewState] = useState(Boolean(autoRenew));
-    const [togglingAutoRenew, setTogglingAutoRenew] = useState(false);
-    const [autoRenewNotice, setAutoRenewNotice] = useState<Notice | null>(null);
 
     const isExpiringSoon = daysUntilExpiry !== null && daysUntilExpiry <= 30;
     const isExpired = subscriptionStatus === 'expired' || (daysUntilExpiry !== null && daysUntilExpiry <= 0);
     const isActiveWithLongValidity = subscriptionStatus === 'active' && !isExpiringSoon && !isExpired;
 
-    const handleToggleAutoRenew = async () => {
-        setTogglingAutoRenew(true);
-        setAutoRenewNotice(null);
-        const targetState = !autoRenewState;
-        try {
-            const res = await api<{ success: boolean; message: string; auto_renew: boolean }>(
-                '/settings/billing/auto-renew',
-                'POST',
-                { enabled: targetState }
-            );
-            setAutoRenewState(Boolean(res.auto_renew));
-            setAutoRenewNotice({
-                type: 'success',
-                message: res.message || 'Auto-Pay preference updated successfully.',
-            });
-            setTimeout(() => setAutoRenewNotice(null), 5000);
-        } catch (error) {
-            setAutoRenewNotice({
-                type: 'error',
-                message: (error as Error).message || 'Failed to update Auto-Pay setting.',
-            });
-        } finally {
-            setTogglingAutoRenew(false);
-        }
-    };
     const annual = plans.annual;
     const price = annual?.amount_paise;
     const validity = annual?.validity_days ?? 365;
@@ -207,36 +177,6 @@ export default function Subscription({
                                 </div>
                             ))}
                         </div>
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 rounded-lg border border-border/70 bg-muted/30 p-2.5">
-                            <div className="space-y-0.5">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <RefreshCw className={`size-3.5 ${autoRenewState ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`} />
-                                    <span className="text-xs font-semibold">Auto-Pay / Auto-Renew</span>
-                                    <Badge
-                                        variant={autoRenewState ? 'default' : 'outline'}
-                                        className={`text-[10px] h-4 px-1.5 font-medium ${autoRenewState ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'text-muted-foreground'}`}
-                                    >
-                                        {autoRenewState ? 'Active' : 'Disabled'}
-                                    </Badge>
-                                </div>
-                                <p className="text-[11px] text-muted-foreground">
-                                    {autoRenewState
-                                        ? 'Auto-Pay is enabled. A renewal invoice will automatically generate before expiry to keep services uninterrupted.'
-                                        : 'Turn on Auto-Pay to automatically renew your annual plan before expiry and prevent account disruption.'}
-                                </p>
-                            </div>
-                            <Button
-                                type="button"
-                                variant={autoRenewState ? 'outline' : 'secondary'}
-                                size="sm"
-                                disabled={togglingAutoRenew}
-                                onClick={handleToggleAutoRenew}
-                                className="h-7 text-xs font-semibold px-3 shrink-0 w-full sm:w-auto"
-                            >
-                                {togglingAutoRenew ? 'Saving…' : autoRenewState ? 'Disable Auto-Pay' : 'Enable Auto-Pay'}
-                            </Button>
-                        </div>
-                        {autoRenewNotice && <BillingNotice notice={autoRenewNotice} />}
                         <div className="flex flex-col items-start justify-between gap-2 border-t border-border/60 pt-2 sm:flex-row sm:items-center">
                             <p className="text-[11px] text-muted-foreground">
                                 Messaging credits are managed separately in your{' '}
