@@ -31,7 +31,18 @@ type RazorpayConstructor = new (options: RazorpayOptions) => {
     ) => void;
 };
 
-export function useCheckout(onSuccess?: () => void) {
+type CheckoutOptions = {
+    onSuccess?: () => void;
+    onOpen?: () => void;
+    onDismiss?: () => void;
+};
+
+export function useCheckout(optionsOrSuccess?: (() => void) | CheckoutOptions) {
+    const options: CheckoutOptions =
+        typeof optionsOrSuccess === 'function'
+            ? { onSuccess: optionsOrSuccess }
+            : (optionsOrSuccess ?? {});
+
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -39,6 +50,7 @@ export function useCheckout(onSuccess?: () => void) {
         plan: string;
         messages_count?: number;
         category?: string;
+        amount_rupees?: number;
     }) => {
         if (busy) return;
         setBusy(true);
@@ -85,7 +97,7 @@ export function useCheckout(onSuccess?: () => void) {
                             type: 'success',
                             message: 'Payment verified successfully.',
                         });
-                        onSuccess?.();
+                        options.onSuccess?.();
                         router.reload();
                     } catch (error) {
                         setNotice({
@@ -96,7 +108,12 @@ export function useCheckout(onSuccess?: () => void) {
                         setBusy(false);
                     }
                 },
-                modal: { ondismiss: () => setBusy(false) },
+                modal: {
+                    ondismiss: () => {
+                        setBusy(false);
+                        options.onDismiss?.();
+                    },
+                },
             });
             widget.on('payment.failed', (result) => {
                 setNotice({
@@ -105,6 +122,7 @@ export function useCheckout(onSuccess?: () => void) {
                 });
                 setBusy(false);
             });
+            options.onOpen?.();
             widget.open();
         } catch (error) {
             setNotice({ type: 'error', message: (error as Error).message });
