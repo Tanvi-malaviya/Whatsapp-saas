@@ -522,7 +522,10 @@ export default function AdminOrganizations({
                             setPage(p);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        onPageSizeChange={setPageSize}
+                        onPageSizeChange={(newSize) => {
+                            setPageSize(newSize);
+                            setPage(1);
+                        }}
                         pageSizeOptions={[10, 15, 30, 50]}
                         itemLabel="workspaces"
                     />

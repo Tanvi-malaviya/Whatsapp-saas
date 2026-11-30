@@ -1024,7 +1024,10 @@ export default function CampaignsList({
                                     setCampaignPage(p);
                                     window.scrollTo({ top: 0, behavior: 'smooth' });
                                 }}
-                                onPageSizeChange={setCampaignPageSize}
+                                onPageSizeChange={(newSize) => {
+                                    setCampaignPageSize(newSize);
+                                    setCampaignPage(1);
+                                }}
                                 pageSizeOptions={[10, 15, 30, 50]}
                                 itemLabel="campaigns"
                             />
