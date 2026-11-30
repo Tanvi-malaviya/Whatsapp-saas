@@ -126,10 +126,15 @@ export function PanelLoginForm({ panel, canResetPassword = false, compact = fals
     return (
         <form
             onSubmit={handleSubmit}
-            className={cn('space-y-5', compact && 'space-y-3')}
+            className={cn('space-y-4', compact && 'space-y-3')}
         >
-            <div className={cn('space-y-2', compact && 'space-y-1')}>
-                <Label htmlFor={emailId} className={cn(compact && 'text-xs')}>{config.email}</Label>
+            <div className={cn('space-y-1.5', compact && 'space-y-1')}>
+                <Label
+                    htmlFor={emailId}
+                    className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
+                    {config.email}
+                </Label>
                 <Input
                     id={emailId}
                     name="email"
@@ -141,7 +146,7 @@ export function PanelLoginForm({ panel, canResetPassword = false, compact = fals
                     onChange={(e) => setData('email', e.target.value)}
                     placeholder="you@company.com"
                     className={cn(
-                        'h-12 bg-background text-base md:text-sm',
+                        'h-11 rounded-xl border-border/80 bg-background/80 text-sm focus-visible:ring-emerald-500/30 focus-visible:border-emerald-500 transition-all shadow-2xs',
                         compact && 'h-9.5 text-xs',
                     )}
                     aria-invalid={!!errors.email}
@@ -155,9 +160,14 @@ export function PanelLoginForm({ panel, canResetPassword = false, compact = fals
                     role="alert"
                 />
             </div>
-            <div className={cn('space-y-2', compact && 'space-y-1')}>
+            <div className={cn('space-y-1.5', compact && 'space-y-1')}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Label htmlFor={passwordId} className={cn(compact && 'text-xs')}>Password</Label>
+                    <Label
+                        htmlFor={passwordId}
+                        className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                    >
+                        Password
+                    </Label>
                     {canResetPassword && (
                         <Link
                             href="/forgot-password"
@@ -176,7 +186,7 @@ export function PanelLoginForm({ panel, canResetPassword = false, compact = fals
                     onChange={(e) => setData('password', e.target.value)}
                     placeholder="Enter your password"
                     className={cn(
-                        'h-12 bg-background text-base md:text-sm',
+                        'h-11 rounded-xl border-border/80 bg-background/80 text-sm focus-visible:ring-emerald-500/30 focus-visible:border-emerald-500 transition-all shadow-2xs',
                         compact && 'h-9.5 text-xs',
                     )}
                     aria-invalid={!!errors.password}
@@ -201,10 +211,7 @@ export function PanelLoginForm({ panel, canResetPassword = false, compact = fals
                 />
                 <Label
                     htmlFor={`${panel}-remember`}
-                    className={cn(
-                        "cursor-pointer font-normal text-muted-foreground text-sm select-none",
-                        compact && "text-xs"
-                    )}
+                    className="cursor-pointer font-normal text-muted-foreground text-sm select-none"
                 >
                     Remember me
                 </Label>
@@ -213,7 +220,7 @@ export function PanelLoginForm({ panel, canResetPassword = false, compact = fals
                 type="submit"
                 disabled={processing}
                 className={cn(
-                    'h-12 w-full gap-2 rounded-lg text-sm font-semibold text-white cursor-pointer transition-all',
+                    'h-11 w-full gap-2 rounded-xl text-sm font-semibold text-white cursor-pointer shadow-md shadow-emerald-600/25 transition-all duration-200 active:scale-[0.99]',
                     compact && 'h-9.5 text-xs',
                     config.color,
                 )}
@@ -221,7 +228,7 @@ export function PanelLoginForm({ panel, canResetPassword = false, compact = fals
             >
                 {processing ? (
                     <>
-                        <Spinner /> Signing in...
+                        <Spinner className="size-4 text-white" /> Signing in...
                     </>
                 ) : (
                     <>

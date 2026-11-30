@@ -121,8 +121,8 @@ export default function AdminWallets({ organizations = [], transactions = [], st
                 organization_id: selectedOrgId,
                 amount_rupees: parseFloat(amountRupees),
                 balance_type: balanceType,
-                note: note || undefined,
-                reference_id: referenceId || undefined,
+                note: note.trim() || null,
+                reference_id: referenceId.trim() || null,
             },
             {
                 preserveScroll: true,

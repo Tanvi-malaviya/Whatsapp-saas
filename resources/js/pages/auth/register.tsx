@@ -206,7 +206,7 @@ export default function Register({ passwordRules }: Props) {
                                                 required
                                                 tabIndex={4}
                                                 autoComplete="new-password"
-                                                placeholder="••••••••••••"
+                                                placeholder="••••••••"
                                                 passwordrules={passwordRules}
                                                 className="h-9 rounded-lg border-border bg-card/80 text-xs focus-visible:ring-emerald-500/30 focus-visible:border-emerald-500 transition-all shadow-2xs"
                                             />

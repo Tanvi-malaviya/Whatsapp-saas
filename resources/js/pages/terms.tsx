@@ -1,5 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Shield, ArrowLeft, Mail, Building2 } from 'lucide-react';
+import AppLogoIcon from '@/components/app-logo-icon';
+import { LoginThemeToggle } from '@/components/auth/login-elements';
 import { Button } from '@/components/ui/button';
 
 export default function TermsOfService() {
@@ -10,26 +12,34 @@ export default function TermsOfService() {
             <div className="min-h-screen bg-background text-foreground font-sans">
                 {/* Header */}
                 <header className="border-b border-border/80 bg-card/60 backdrop-blur-md sticky top-0 z-50">
-                    <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="size-9 rounded-xl bg-gradient-to-br from-[#1877F2] to-[#25D366] flex items-center justify-center text-white font-bold shadow-md shadow-[#25D366]/20">
-                                S
+                    <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between">
+                        <Link href="/" className="flex items-center gap-2.5 transition-transform hover:scale-[1.01]">
+                            <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 shadow-xs shadow-emerald-500/20">
+                                <AppLogoIcon className="size-5 text-emerald-600 dark:text-emerald-400" />
                             </div>
                             <div>
-                                <h1 className="text-base font-bold text-foreground leading-none">
-                                    Sathwara InfoTech
-                                </h1>
-                                <p className="text-[11px] text-muted-foreground mt-0.5">
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-sm font-bold text-foreground leading-none">
+                                        Sathwara
+                                    </span>
+                                    <span className="text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.2 rounded-sm bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                        Cloud API
+                                    </span>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground mt-0.5">
                                     Terms of Service & WhatsApp Usage Terms
                                 </p>
                             </div>
-                        </div>
+                        </Link>
 
-                        <Button variant="ghost" size="sm" asChild className="text-xs">
-                            <Link href="/">
-                                <ArrowLeft className="size-3.5 mr-1" /> Back to Home
-                            </Link>
-                        </Button>
+                        <div className="flex items-center gap-2.5">
+                            <Button variant="ghost" size="sm" asChild className="text-xs">
+                                <Link href="/">
+                                    <ArrowLeft className="size-3.5 mr-1" /> Back to Home
+                                </Link>
+                            </Button>
+                            <LoginThemeToggle />
+                        </div>
                     </div>
                 </header>
 
@@ -74,6 +84,21 @@ export default function TermsOfService() {
                         </section>
                     </div>
                 </main>
+
+                {/* Footer */}
+                <footer className="border-t border-border/60 py-6 mt-14 bg-card/40">
+                    <div className="max-w-5xl mx-auto px-4 flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
+                        <div className="flex items-center gap-2">
+                            <span className="size-1.5 rounded-full bg-emerald-500" />
+                            <span>Meta Cloud API Official Partner</span>
+                        </div>
+                        <div className="flex items-center gap-4">
+                            <span>© {new Date().getFullYear()} Sathwara InfoTech</span>
+                            <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
+                            <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+                        </div>
+                    </div>
+                </footer>
             </div>
         </>
     );
