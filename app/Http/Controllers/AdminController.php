@@ -385,7 +385,7 @@ class AdminController extends Controller
 
         $amountPaise = (int) round($validated['amount_rupees'] * 100);
         $balanceType = $validated['type'] ?? 'promotional';
-        $note = $validated['note'] ?: "Admin manual credit of ₹{$validated['amount_rupees']}";
+        $note = ! empty($validated['note']) ? $validated['note'] : "Admin manual credit of ₹{$validated['amount_rupees']}";
 
         app(\App\Services\WalletService::class)->credit(
             org: $org,
@@ -470,7 +470,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12'],
+            'password' => ['required', 'string', 'min:8'],
             'workspace_name' => ['nullable', 'string', 'max:255'],
             'max_channels' => ['nullable', 'integer', 'min:0'],
             'is_super_admin' => ['nullable', 'boolean'],
@@ -531,7 +531,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $targetUser->id],
-            'password' => ['nullable', 'string', 'min:12'],
+            'password' => ['nullable', 'string', 'min:8'],
             'is_super_admin' => ['nullable', 'boolean'],
         ]);
 
@@ -1031,7 +1031,7 @@ class AdminController extends Controller
         $org->update([
             'subscription_plan' => $validated['subscription_plan'],
             'status' => $validated['status'],
-            'subscription_expires_at' => $validated['subscription_expires_at'] ? \Carbon\Carbon::parse($validated['subscription_expires_at']) : null,
+            'subscription_expires_at' => ! empty($validated['subscription_expires_at']) ? \Carbon\Carbon::parse($validated['subscription_expires_at']) : null,
             'subscription_price_paise' => $pricePaise,
         ]);
 
@@ -1140,8 +1140,8 @@ class AdminController extends Controller
 
         $org = Organization::findOrFail($validated['organization_id']);
         $amountPaise = (int) round($validated['amount_rupees'] * 100);
-        $note = $validated['note'] ?: "Super Admin Manual Credit of ₹{$validated['amount_rupees']}";
-        $refId = $validated['reference_id'] ?: 'ADMIN-' . strtoupper(Str::random(8));
+        $note = ! empty($validated['note']) ? $validated['note'] : "Super Admin Manual Credit of ₹{$validated['amount_rupees']}";
+        $refId = ! empty($validated['reference_id']) ? $validated['reference_id'] : 'ADMIN-' . strtoupper(Str::random(8));
 
         app(\App\Services\WalletService::class)->credit(
             org: $org,
