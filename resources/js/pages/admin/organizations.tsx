@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
     Building2,
@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { Label } from '@/components/ui/label';
 import {
     Dialog,
@@ -82,7 +83,13 @@ export default function AdminOrganizations({
 
     const [search, setSearch] = useState('');
     const [filterPlan, setFilterPlan] = useState<'all' | 'single' | 'multi' | 'unlimited'>('all');
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(15);
     const [selectedOrg, setSelectedOrg] = useState<OrgItem | null>(null);
+
+    useEffect(() => {
+        setPage(1);
+    }, [search, filterPlan]);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -175,6 +182,11 @@ export default function AdminOrganizations({
             return true;
         });
     }, [organizations, search, filterPlan]);
+
+    const paginatedOrgs = useMemo(() => {
+        const start = (page - 1) * pageSize;
+        return filteredOrgs.slice(start, start + pageSize);
+    }, [filteredOrgs, page, pageSize]);
 
     return (
         <>
@@ -298,7 +310,7 @@ export default function AdminOrganizations({
                                         </td>
                                     </tr>
                                 ) : (
-                                    filteredOrgs.map((org) => {
+                                    paginatedOrgs.map((org) => {
                                         const isCurrent = org.id === currentOrgId;
                                         const isUnlimited = org.max_channels <= 0;
                                         const isAtLimit = !isUnlimited && org.channels_count >= org.max_channels;
@@ -502,6 +514,18 @@ export default function AdminOrganizations({
                             </tbody>
                         </table>
                     </div>
+                    <DataTablePagination
+                        currentPage={page}
+                        pageSize={pageSize}
+                        totalItems={filteredOrgs.length}
+                        onPageChange={(p) => {
+                            setPage(p);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        onPageSizeChange={setPageSize}
+                        pageSizeOptions={[10, 15, 30, 50]}
+                        itemLabel="workspaces"
+                    />
                 </Card>
             </div>
 

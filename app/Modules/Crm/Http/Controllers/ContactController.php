@@ -23,7 +23,65 @@ class ContactController extends Controller
         $defaultLabels = ['VIP', 'Wholesale', 'Retail', 'New Lead', 'Follow-up', 'Urgent', 'High Value', 'Support'];
         $savedLabels = $org?->metadata['contact_labels'] ?? $defaultLabels;
 
-        $contacts = Contact::orderByDesc('last_message_at')->get()->map(fn ($c) => [
+        // Label counts across all contacts in this organization
+        $labelCounts = [];
+        $displayLabels = [];
+        $rawLabels = Contact::whereNotNull('label')->where('label', '!=', '')->pluck('label');
+        foreach ($rawLabels as $raw) {
+            foreach (explode(',', $raw) as $tag) {
+                $tag = trim($tag);
+                if ($tag !== '') {
+                    $key = strtolower($tag);
+                    $labelCounts[$key] = ($labelCounts[$key] ?? 0) + 1;
+                    if (!isset($displayLabels[$key])) {
+                        $displayLabels[$key] = $tag;
+                    }
+                }
+            }
+        }
+
+        foreach ($savedLabels as $saved) {
+            $key = strtolower($saved);
+            if (!isset($displayLabels[$key])) {
+                $displayLabels[$key] = $saved;
+            }
+        }
+
+        $allLabels = array_values($displayLabels);
+        sort($allLabels);
+
+        $totalCount = Contact::count();
+
+        // Build filtered query
+        $query = Contact::query();
+
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('contact_name', 'like', "%{$search}%")
+                  ->orWhere('contact_phone', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('city', 'like', "%{$search}%")
+                  ->orWhere('label', 'like', "%{$search}%");
+            });
+        }
+
+        $label = trim((string) $request->input('label', 'ALL'));
+        if ($label !== '' && strcasecmp($label, 'ALL') !== 0) {
+            $query->where('label', 'like', "%{$label}%");
+        }
+
+        $perPage = (int) $request->input('per_page', 25);
+        if ($perPage < 5 || $perPage > 100) {
+            $perPage = 25;
+        }
+
+        $paginated = $query->orderByDesc('last_message_at')
+            ->orderByDesc('created_at')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $transformedData = $paginated->through(fn ($c) => [
             'id' => $c->id,
             'name' => $c->contact_name ?: $c->contact_phone,
             'phone' => $c->contact_phone,
@@ -34,16 +92,22 @@ class ContactController extends Controller
             'consent' => $c->is_opted_in ? 'opted_in' : 'opted_out',
         ]);
 
-        $usedLabels = $contacts->flatMap(function ($c) {
-            return !empty($c['label']) ? array_map('trim', explode(',', $c['label'])) : [];
-        })->filter()->unique()->values()->all();
-
-        $allLabels = array_values(array_unique(array_merge($savedLabels, $usedLabels)));
-        sort($allLabels);
+        if ($request->wantsJson() && ! $request->header('X-Inertia')) {
+            return response()->json($transformedData);
+        }
 
         return Inertia::render('contacts/index', [
-            'initialContacts' => $contacts,
+            'paginatedContacts' => $transformedData,
+            'initialContacts' => $transformedData->items(),
             'initialLabels' => $allLabels,
+            'labelCounts' => $labelCounts,
+            'totalCount' => $totalCount,
+            'filters' => [
+                'search' => $search,
+                'label' => $label,
+                'per_page' => $perPage,
+                'page' => $paginated->currentPage(),
+            ],
         ]);
     }
 

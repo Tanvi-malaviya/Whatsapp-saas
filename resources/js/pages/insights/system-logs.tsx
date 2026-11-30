@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Head, router } from '@inertiajs/react';
 import {
     Activity,
@@ -22,6 +22,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import {
     Dialog,
     DialogContent,
@@ -77,6 +78,22 @@ export default function SystemLogsPage({
     // Clear Webhooks Confirmation State
     const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
     const [isClearing, setIsClearing] = useState(false);
+
+    // Pagination State
+    const [webhookPage, setWebhookPage] = useState(1);
+    const [webhookPageSize, setWebhookPageSize] = useState(15);
+    const [auditPage, setAuditPage] = useState(1);
+    const [auditPageSize, setAuditPageSize] = useState(15);
+
+    const paginatedWebhooks = useMemo(() => {
+        const start = (webhookPage - 1) * webhookPageSize;
+        return webhooks.slice(start, start + webhookPageSize);
+    }, [webhooks, webhookPage, webhookPageSize]);
+
+    const paginatedAuditLogs = useMemo(() => {
+        const start = (auditPage - 1) * auditPageSize;
+        return auditLogs.slice(start, start + auditPageSize);
+    }, [auditLogs, auditPage, auditPageSize]);
 
     const copyToClipboard = (text: string) => {
         navigator.clipboard.writeText(text);
@@ -205,7 +222,7 @@ export default function SystemLogsPage({
                                                 </td>
                                             </tr>
                                         ) : (
-                                            webhooks.map((w) => {
+                                            paginatedWebhooks.map((w) => {
                                                 const isSuccess = w.status === 'processed';
                                                 const isFailed = w.status === 'failed';
                                                 const firstChange = w.payload?.entry?.[0]?.changes?.[0]?.field || 'messages';
@@ -282,6 +299,18 @@ export default function SystemLogsPage({
                                     </tbody>
                                 </table>
                             </div>
+                            <DataTablePagination
+                                currentPage={webhookPage}
+                                pageSize={webhookPageSize}
+                                totalItems={webhooks.length}
+                                onPageChange={(p) => {
+                                    setWebhookPage(p);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                onPageSizeChange={setWebhookPageSize}
+                                pageSizeOptions={[10, 15, 30, 50]}
+                                itemLabel="events"
+                            />
                         </div>
                     </TabsContent>
 
@@ -318,7 +347,7 @@ export default function SystemLogsPage({
                                                 </td>
                                             </tr>
                                         ) : (
-                                            auditLogs.map((a) => (
+                                            paginatedAuditLogs.map((a) => (
                                                 <tr key={a.id} className="hover:bg-muted/30 transition-colors">
                                                     <td className="px-4 py-3 font-semibold text-foreground">
                                                         <span className="font-mono text-[11px] bg-muted px-1.5 py-0.5 rounded text-foreground">
@@ -383,6 +412,18 @@ export default function SystemLogsPage({
                                     </tbody>
                                 </table>
                             </div>
+                            <DataTablePagination
+                                currentPage={auditPage}
+                                pageSize={auditPageSize}
+                                totalItems={auditLogs.length}
+                                onPageChange={(p) => {
+                                    setAuditPage(p);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                onPageSizeChange={setAuditPageSize}
+                                pageSizeOptions={[10, 15, 30, 50]}
+                                itemLabel="logs"
+                            />
                         </div>
                     </TabsContent>
                 </Tabs>

@@ -43,6 +43,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { Label } from '@/components/ui/label';
 import {
     Dialog,
@@ -173,6 +174,18 @@ export default function CampaignsList({
             return true;
         });
     }, [recentCampaigns, campaignSearch, campaignStatusFilter]);
+
+    const [campaignPage, setCampaignPage] = useState(1);
+    const [campaignPageSize, setCampaignPageSize] = useState(15);
+
+    useEffect(() => {
+        setCampaignPage(1);
+    }, [campaignSearch, campaignStatusFilter]);
+
+    const paginatedCampaigns = useMemo(() => {
+        const start = (campaignPage - 1) * campaignPageSize;
+        return filteredCampaigns.slice(start, start + campaignPageSize);
+    }, [filteredCampaigns, campaignPage, campaignPageSize]);
 
     // Broadcast Modal State
     const [isBroadcastOpen, setIsBroadcastOpen] = useState(false);
@@ -812,7 +825,8 @@ export default function CampaignsList({
 
                         {/* Table */}
                         {filteredCampaigns.length > 0 ? (
-                            <div className="overflow-x-auto">
+                            <>
+                                <div className="overflow-x-auto">
                                 <table className="w-full min-w-[700px] text-left text-xs">
                                     <thead className="bg-muted/40 border-b border-border/70 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                                         <tr>
@@ -826,7 +840,7 @@ export default function CampaignsList({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border/50">
-                                        {filteredCampaigns.map((camp) => {
+                                        {paginatedCampaigns.map((camp) => {
                                             const parts = camp.date.split(' ');
                                             const hasTime = parts.length >= 3 && camp.date.includes(':');
                                             const dateText = hasTime ? parts.slice(0, 3).join(' ') : camp.date;
@@ -1002,7 +1016,20 @@ export default function CampaignsList({
                                     </tbody>
                                 </table>
                             </div>
-                        ) : (
+                            <DataTablePagination
+                                currentPage={campaignPage}
+                                pageSize={campaignPageSize}
+                                totalItems={filteredCampaigns.length}
+                                onPageChange={(p) => {
+                                    setCampaignPage(p);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                onPageSizeChange={setCampaignPageSize}
+                                pageSizeOptions={[10, 15, 30, 50]}
+                                itemLabel="campaigns"
+                            />
+                        </>
+                    ) : (
                             <div className="p-8 text-center text-xs text-muted-foreground">
                                 No campaigns match your current search or filter.
                             </div>
