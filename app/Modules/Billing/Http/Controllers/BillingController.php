@@ -56,7 +56,6 @@ class BillingController extends Controller
             'invoices' => BillingInvoice::where('plan', '!=', 'wallet_recharge')->latest()->limit(50)->get(),
             'profile' => [...($org->metadata['billing_profile'] ?? []), 'name' => $org->name, 'billing_email' => $org->billing_email],
             'checkoutReady' => $this->checkoutReady(),
-            'autoRenew' => (bool) ($org->metadata['auto_renew'] ?? false),
         ]);
     }
 
