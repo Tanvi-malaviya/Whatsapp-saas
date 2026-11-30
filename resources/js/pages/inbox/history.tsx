@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import {
     Archive,
@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import {
     Dialog,
     DialogContent,
@@ -49,8 +50,14 @@ interface ChatHistoryProps {
 export default function ChatHistory({ initialSessions = [] }: ChatHistoryProps) {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedSession, setSelectedSession] = useState<HistorySession | null>(null);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(20);
 
     const [sessions, setSessions] = useState<HistorySession[]>(initialSessions || []);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery]);
 
     const filteredSessions = useMemo(() => {
         if (!searchQuery.trim()) return sessions;
@@ -77,6 +84,11 @@ export default function ChatHistory({ initialSessions = [] }: ChatHistoryProps) 
             return 0;
         });
     }, [filteredSessions, searchQuery]);
+
+    const paginatedSessions = useMemo(() => {
+        const start = (currentPage - 1) * pageSize;
+        return sortedFilteredSessions.slice(start, start + pageSize);
+    }, [sortedFilteredSessions, currentPage, pageSize]);
 
     const handleExportCSV = () => {
         const rows = [
@@ -214,7 +226,7 @@ export default function ChatHistory({ initialSessions = [] }: ChatHistoryProps) 
                                             </td>
                                         </tr>
                                     ) : (
-                                        sortedFilteredSessions.map((session) => (
+                                        paginatedSessions.map((session) => (
                                             <tr key={session.id} className="hover:bg-muted/30 transition-colors">
                                                 {/* Contact */}
                                                 <td className="py-3.5 px-4 whitespace-nowrap">
@@ -302,6 +314,18 @@ export default function ChatHistory({ initialSessions = [] }: ChatHistoryProps) 
                                 </tbody>
                             </table>
                         </div>
+                        <DataTablePagination
+                            currentPage={currentPage}
+                            pageSize={pageSize}
+                            totalItems={sortedFilteredSessions.length}
+                            onPageChange={(p) => {
+                                setCurrentPage(p);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            onPageSizeChange={setPageSize}
+                            pageSizeOptions={[10, 20, 50, 100]}
+                            itemLabel="conversations"
+                        />
                     </CardContent>
                 </Card>
             </div>

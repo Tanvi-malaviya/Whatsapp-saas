@@ -20,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import {
     Dialog,
     DialogContent,
@@ -43,21 +44,53 @@ type Contact = {
 
 const SUGGESTED_LABELS = ['VIP', 'Wholesale', 'Retail', 'New Lead', 'Follow-up', 'Urgent', 'High Value', 'Support'];
 
-export default function ContactsList({
-    initialContacts = [],
-    initialLabels = [],
-}: {
+type PaginatedData<T> = {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+};
+
+type ContactsIndexProps = {
+    paginatedContacts?: PaginatedData<Contact>;
     initialContacts?: Contact[];
     initialLabels?: string[];
-}) {
-    const [contacts, setContacts] = useState<Contact[]>(initialContacts);
+    labelCounts?: Record<string, number>;
+    totalCount?: number;
+    filters?: {
+        search?: string;
+        label?: string;
+        per_page?: number;
+        page?: number;
+    };
+};
+
+export default function ContactsList({
+    paginatedContacts,
+    initialContacts = [],
+    initialLabels = [],
+    labelCounts = {},
+    totalCount,
+    filters = {},
+}: ContactsIndexProps) {
+    const isServerPaginated = Boolean(paginatedContacts);
+    const [contacts, setContacts] = useState<Contact[]>(paginatedContacts?.data ?? initialContacts);
     const [masterLabels, setMasterLabels] = useState<string[]>(
         initialLabels.length > 0 ? initialLabels : SUGGESTED_LABELS
     );
 
     useEffect(() => {
-        setContacts(initialContacts);
-    }, [initialContacts]);
+        if (paginatedContacts?.data) {
+            setContacts(paginatedContacts.data);
+        } else if (initialContacts) {
+            setContacts(initialContacts);
+        }
+    }, [paginatedContacts, initialContacts]);
 
     useEffect(() => {
         if (initialLabels.length > 0) {
@@ -65,8 +98,90 @@ export default function ContactsList({
         }
     }, [initialLabels]);
 
-    const [searchTerm, setSearchTerm] = useState('');
-    const [selectedLabel, setSelectedLabel] = useState<string>('ALL');
+    const [searchTerm, setSearchTerm] = useState(filters?.search || '');
+    const [selectedLabel, setSelectedLabel] = useState<string>(filters?.label || 'ALL');
+    const [currentPage, setCurrentPage] = useState(paginatedContacts?.current_page ?? filters?.page ?? 1);
+    const [pageSize, setPageSize] = useState(paginatedContacts?.per_page ?? filters?.per_page ?? 25);
+
+    useEffect(() => {
+        if (paginatedContacts) {
+            setCurrentPage(paginatedContacts.current_page);
+            setPageSize(paginatedContacts.per_page);
+        }
+    }, [paginatedContacts]);
+
+    useEffect(() => {
+        if (filters?.search !== undefined && filters.search !== searchTerm) {
+            setSearchTerm(filters.search);
+        }
+        if (filters?.label !== undefined && filters.label !== selectedLabel) {
+            setSelectedLabel(filters.label);
+        }
+    }, [filters?.search, filters?.label]);
+
+    const navigateWithFilters = (overrides: {
+        search?: string;
+        label?: string;
+        page?: number;
+        per_page?: number;
+    }) => {
+        if (!isServerPaginated) return;
+        const nextSearch = overrides.search !== undefined ? overrides.search : searchTerm;
+        const nextLabel = overrides.label !== undefined ? overrides.label : selectedLabel;
+        const nextPage = overrides.page !== undefined ? overrides.page : 1;
+        const nextPerPage = overrides.per_page !== undefined ? overrides.per_page : pageSize;
+
+        const query: Record<string, any> = {};
+        if (nextSearch && nextSearch.trim()) query.search = nextSearch.trim();
+        if (nextLabel && nextLabel !== 'ALL') query.label = nextLabel;
+        if (nextPage > 1) query.page = nextPage;
+        if (nextPerPage !== 25) query.per_page = nextPerPage;
+
+        router.get('/contacts', query, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    };
+
+    const isFirstSearchRender = React.useRef(true);
+    useEffect(() => {
+        if (!isServerPaginated) return;
+        if (isFirstSearchRender.current) {
+            isFirstSearchRender.current = false;
+            return;
+        }
+        const timer = setTimeout(() => {
+            navigateWithFilters({ search: searchTerm, page: 1 });
+        }, 400);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    const handleLabelSelect = (tag: string) => {
+        const nextLabel = selectedLabel.toLowerCase() === tag.toLowerCase() ? 'ALL' : tag;
+        setSelectedLabel(nextLabel);
+        if (isServerPaginated) {
+            navigateWithFilters({ label: nextLabel, page: 1 });
+        } else {
+            setCurrentPage(1);
+        }
+    };
+
+    const handlePageChange = (page: number) => {
+        setCurrentPage(page);
+        if (isServerPaginated) {
+            navigateWithFilters({ page });
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handlePageSizeChange = (size: number) => {
+        setPageSize(size);
+        setCurrentPage(1);
+        if (isServerPaginated) {
+            navigateWithFilters({ per_page: size, page: 1 });
+        }
+    };
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [isManageLabelsOpen, setIsManageLabelsOpen] = useState(false);
@@ -432,44 +547,47 @@ export default function ContactsList({
     };
 
     // Collect unique labels from all contacts & master labels
-    const availableLabels = Array.from(
-        new Set([
-            ...masterLabels,
-            ...contacts.flatMap((c) => (c.label ? c.label.split(',').map((l) => l.trim()) : [])),
-        ].filter(Boolean))
-    ).sort();
+    const availableLabels = useMemo(() => {
+        return Array.from(
+            new Set([
+                ...masterLabels,
+                ...contacts.flatMap((c) => (c.label ? c.label.split(',').map((l) => l.trim()) : [])),
+            ].filter(Boolean))
+        ).sort();
+    }, [masterLabels, contacts]);
 
-    const filtered = contacts.filter((c) => {
+    // Fallback client-side filter if server pagination is not active
+    const clientFiltered = useMemo(() => {
+        if (isServerPaginated) return contacts;
         const query = searchTerm.toLowerCase();
-        const matchesSearch =
-            c.name.toLowerCase().includes(query) ||
-            c.phone.includes(searchTerm) ||
-            c.city.toLowerCase().includes(query) ||
-            (c.label && c.label.toLowerCase().includes(query));
+        return contacts.filter((c) => {
+            const matchesSearch =
+                c.name.toLowerCase().includes(query) ||
+                c.phone.includes(searchTerm) ||
+                c.city.toLowerCase().includes(query) ||
+                (c.label && c.label.toLowerCase().includes(query));
 
-        const matchesLabel =
-            selectedLabel === 'ALL' ||
-            (c.label &&
-                c.label
-                    .split(',')
-                    .map((l) => l.trim().toLowerCase())
-                    .includes(selectedLabel.toLowerCase()));
+            const matchesLabel =
+                selectedLabel === 'ALL' ||
+                (c.label &&
+                    c.label
+                        .split(',')
+                        .map((l) => l.trim().toLowerCase())
+                        .includes(selectedLabel.toLowerCase()));
 
-        return matchesSearch && matchesLabel;
-    });
-
-    // When searching, sort matching contacts so exact/direct matches come first at the very top
-    const sortedFiltered = useMemo(() => {
-        if (!searchTerm.trim()) return filtered;
-        const q = searchTerm.toLowerCase().trim();
-        return [...filtered].sort((a, b) => {
-            const aStarts = (a.name || '').toLowerCase().startsWith(q) || (a.phone || '').startsWith(q);
-            const bStarts = (b.name || '').toLowerCase().startsWith(q) || (b.phone || '').startsWith(q);
-            if (aStarts && !bStarts) return -1;
-            if (!aStarts && bStarts) return 1;
-            return 0;
+            return matchesSearch && matchesLabel;
         });
-    }, [filtered, searchTerm]);
+    }, [isServerPaginated, contacts, searchTerm, selectedLabel]);
+
+    const displayedContacts = useMemo(() => {
+        if (isServerPaginated) return contacts;
+        const start = (currentPage - 1) * pageSize;
+        return clientFiltered.slice(start, start + pageSize);
+    }, [isServerPaginated, contacts, clientFiltered, currentPage, pageSize]);
+
+    const totalMatching = isServerPaginated
+        ? (paginatedContacts?.total ?? totalCount ?? contacts.length)
+        : clientFiltered.length;
 
     return (
         <>
@@ -540,7 +658,7 @@ export default function ContactsList({
                             />
                         </div>
                         <Badge variant="secondary" className="text-xs">
-                            {filtered.length} Contacts
+                            {totalMatching} Contacts
                         </Badge>
                     </div>
 
@@ -562,18 +680,18 @@ export default function ContactsList({
 
                         <button
                             type="button"
-                            onClick={() => setSelectedLabel('ALL')}
+                            onClick={() => handleLabelSelect('ALL')}
                             className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
                                 selectedLabel === 'ALL'
                                     ? 'bg-primary text-primary-foreground shadow-xs'
                                     : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground border border-border/50'
                             }`}
                         >
-                            All ({contacts.length})
+                            All ({totalCount ?? totalMatching})
                         </button>
 
                         {availableLabels.map((tag) => {
-                            const count = contacts.filter((c) =>
+                            const count = labelCounts[tag.toLowerCase()] ?? contacts.filter((c) =>
                                 c.label?.split(',').map((l) => l.trim().toLowerCase()).includes(tag.toLowerCase())
                             ).length;
                             const isSelected = selectedLabel.toLowerCase() === tag.toLowerCase();
@@ -582,7 +700,7 @@ export default function ContactsList({
                                 <button
                                     key={tag}
                                     type="button"
-                                    onClick={() => setSelectedLabel(isSelected ? 'ALL' : tag)}
+                                    onClick={() => handleLabelSelect(tag)}
                                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
                                         isSelected
                                             ? 'bg-indigo-600 text-white shadow-xs border border-indigo-600'
@@ -607,7 +725,7 @@ export default function ContactsList({
                         {selectedLabel !== 'ALL' && (
                             <button
                                 type="button"
-                                onClick={() => setSelectedLabel('ALL')}
+                                onClick={() => handleLabelSelect('ALL')}
                                 className="text-[11px] text-muted-foreground hover:text-red-600 underline ml-2 transition-colors cursor-pointer"
                             >
                                 Clear Filter
@@ -618,7 +736,7 @@ export default function ContactsList({
 
                 {/* Contacts Data Table */}
                 <Card className="border-sidebar-border/70 overflow-hidden">
-                    {filtered.length === 0 ? (
+                    {displayedContacts.length === 0 ? (
                         <div className="flex flex-col items-center justify-center p-12 text-center">
                             <div className="size-14 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 mb-3">
                                 <Users className="size-7" />
@@ -642,7 +760,8 @@ export default function ContactsList({
                             )}
                         </div>
                     ) : (
-                        <div className="overflow-x-auto">
+                        <>
+                            <div className="overflow-x-auto">
                             <table className="w-full min-w-[780px] text-left text-xs">
                                 <thead className="bg-muted/50 border-b border-sidebar-border/60 uppercase font-semibold text-muted-foreground text-[10px]">
                                     <tr>
@@ -657,7 +776,7 @@ export default function ContactsList({
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-sidebar-border/40">
-                                    {sortedFiltered.map((contact) => (
+                                    {displayedContacts.map((contact) => (
                                         <tr key={contact.id} className="hover:bg-muted/20 transition-colors">
                                             <td className="p-3.5 font-semibold text-foreground">
                                                 {contact.name}
@@ -676,7 +795,7 @@ export default function ContactsList({
                                                                 <button
                                                                     key={i}
                                                                     type="button"
-                                                                    onClick={() => setSelectedLabel(isCurrentFilter ? 'ALL' : tag)}
+                                                                    onClick={() => handleLabelSelect(tag)}
                                                                     className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
                                                                         isCurrentFilter
                                                                             ? 'bg-indigo-600 text-white shadow-2xs'
@@ -751,7 +870,17 @@ export default function ContactsList({
                                 </tbody>
                             </table>
                         </div>
-                    )}
+                        <DataTablePagination
+                            currentPage={currentPage}
+                            pageSize={pageSize}
+                            totalItems={totalMatching}
+                            onPageChange={handlePageChange}
+                            onPageSizeChange={handlePageSizeChange}
+                            pageSizeOptions={[10, 25, 50, 100]}
+                            itemLabel="contacts"
+                        />
+                    </>
+                )}
                 </Card>
             </div>
 
