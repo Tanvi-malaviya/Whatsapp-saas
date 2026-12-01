@@ -737,14 +737,20 @@ export default function InstagramChannels({
                         </div>
 
                         <div className="space-y-1">
-                            <Label className="text-xs font-semibold">
-                                Instagram App Secret
-                            </Label>
+                            <div className="flex items-center justify-between">
+                                <Label className="text-xs font-semibold">
+                                    Instagram / Meta App Secret {!appSecretConfigured && <span className="text-destructive">*</span>}
+                                </Label>
+                                <span className={`text-[10px] font-semibold ${appSecretConfigured ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                    {appSecretConfigured ? 'Configured ✓' : 'Not Configured'}
+                                </span>
+                            </div>
                             <Input
                                 type="password"
                                 value={settingsAppSecret}
                                 onChange={(e) => setSettingsAppSecret(e.target.value)}
-                                placeholder="Enter app secret (leave blank if already configured)"
+                                placeholder={appSecretConfigured ? 'Already configured (leave blank to keep)' : 'Enter Meta App Secret'}
+                                required={!appSecretConfigured}
                                 className="h-8 text-xs font-mono"
                             />
                         </div>

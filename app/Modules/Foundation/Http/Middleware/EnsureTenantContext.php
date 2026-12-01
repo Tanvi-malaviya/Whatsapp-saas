@@ -32,6 +32,31 @@ class EnsureTenantContext
             if (! $org && $user->organizations()->exists()) {
                 $org = $user->organizations()->first();
                 $user->update(['current_organization_id' => $org->id]);
+            } elseif (! $org && $user->isSuperAdmin()) {
+                $org = \App\Modules\Foundation\Models\Organization::first();
+                if ($org) {
+                    $user->update(['current_organization_id' => $org->id]);
+                }
+            } elseif (! $org && $user->isB2BAgent()) {
+                $org = $user->managedOrganizations()->first();
+                if ($org) {
+                    $user->update(['current_organization_id' => $org->id]);
+                }
+            } elseif (! $org) {
+                // Self-heal: auto-provision a default workspace if the user has none
+                $workspaceName = ($user->name ?: 'My') . "'s Workspace";
+                $org = \App\Modules\Foundation\Models\Organization::create([
+                    'name' => $workspaceName,
+                    'slug' => \Illuminate\Support\Str::slug($workspaceName) . '-' . rand(100, 999),
+                    'subscription_plan' => 'annual',
+                    'subscription_expires_at' => null,
+                    'subscription_price_paise' => 0,
+                    'status' => 'active',
+                    'max_channels' => 1,
+                ]);
+                $org->getOrCreateWallet();
+                $user->organizations()->attach($org->id, ['role' => 'Owner']);
+                $user->update(['current_organization_id' => $org->id]);
             }
 
             if ($org) {
