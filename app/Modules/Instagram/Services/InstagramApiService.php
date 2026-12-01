@@ -16,22 +16,25 @@ class InstagramApiService
 
     public static function appId(): string
     {
-        return PlatformSetting::read('instagram_app_id')
+        return (string) (PlatformSetting::read('instagram_app_id')
             ?: config('services.instagram.app_id')
-            ?: config('release.meta.app_id', '');
+            ?: config('release.meta.app_id')
+            ?: '');
     }
 
     public static function appSecret(): string
     {
-        return PlatformSetting::read('instagram_app_secret')
+        return (string) (PlatformSetting::read('instagram_app_secret')
             ?: config('services.instagram.app_secret')
-            ?: config('release.meta.app_secret', '');
+            ?: config('release.meta.app_secret')
+            ?: '');
     }
 
     public static function configId(): string
     {
-        return PlatformSetting::read('instagram_config_id')
-            ?: config('services.instagram.config_id', '');
+        return (string) (PlatformSetting::read('instagram_config_id')
+            ?: config('services.instagram.config_id')
+            ?: '');
     }
 
     public static function isUnified(?InstagramAccount $account = null): bool
