@@ -232,14 +232,20 @@ class InstagramOAuthService
             'input_token' => $accessToken,
             'access_token' => "{$appId}|{$appSecret}",
         ]);
-        $debugData = $debugResponse->json('data.granular_scopes', []);
-        Log::info('Instagram Unified debug_token granular_scopes', ['scopes' => $debugData]);
+        $debugPayload = $debugResponse->json('data', []);
+        $debugData = $debugPayload['granular_scopes'] ?? [];
+        Log::info('Instagram Unified debug_token', ['data' => $debugPayload]);
 
+        $businessIds = [];
         foreach ($debugData as $scopeItem) {
             $scopeName = $scopeItem['scope'] ?? '';
-            if (str_starts_with($scopeName, 'instagram_') && ! empty($scopeItem['target_ids'][0])) {
-                $igUserId = (string) $scopeItem['target_ids'][0];
+            $targets = $scopeItem['target_ids'] ?? [];
+            if (str_starts_with($scopeName, 'instagram_') && ! empty($targets[0])) {
+                $igUserId = (string) $targets[0];
                 break;
+            }
+            if ($scopeName === 'business_management' && ! empty($targets)) {
+                $businessIds = array_merge($businessIds, $targets);
             }
         }
 
@@ -252,7 +258,20 @@ class InstagramOAuthService
             $profile = $profileResponse->json() ?? [];
         }
 
-        // Fallback A: check linked Facebook Pages for instagram_business_account
+        // Fallback A: check /me directly (in case token is scoped directly to IG user)
+        $mePayload = [];
+        if (! $igUserId) {
+            $meResponse = Http::timeout(15)
+                ->withToken($accessToken)
+                ->get("{$base}/me", ['fields' => 'id,name,username,profile_picture_url']);
+            $mePayload = $meResponse->json() ?? [];
+            if (! empty($mePayload['username']) && ! empty($mePayload['id'])) {
+                $profile = $mePayload;
+                $igUserId = (string) $mePayload['id'];
+            }
+        }
+
+        // Fallback B: check linked Facebook Pages for instagram_business_account
         if (! $igUserId) {
             $pagesResponse = Http::timeout(15)
                 ->withToken($accessToken)
@@ -268,21 +287,18 @@ class InstagramOAuthService
             }
         }
 
-        // Fallback B: check Business Portfolio owned_instagram_accounts / client_instagram_accounts
+        // Fallback C: check Business Portfolio edges (/me/businesses + debug_token business_management target_ids)
         if (! $igUserId) {
-            $meResponse = Http::timeout(15)
-                ->withToken($accessToken)
-                ->get("{$base}/me", ['fields' => 'id,name']);
-            $meId = $meResponse->json('id');
-
             $bizResponse = Http::timeout(15)
                 ->withToken($accessToken)
                 ->get("{$base}/me/businesses", [
-                    'fields' => 'id,name,owned_instagram_accounts{id,username,profile_pic},client_instagram_accounts{id,username,profile_pic}',
+                    'fields' => 'id,name,instagram_accounts{id,username,profile_pic},owned_instagram_accounts{id,username,profile_pic},client_instagram_accounts{id,username,profile_pic}',
                 ]);
 
             foreach ($bizResponse->json('data', []) as $biz) {
+                $businessIds[] = $biz['id'] ?? null;
                 $igList = array_merge(
+                    $biz['instagram_accounts']['data'] ?? [],
                     $biz['owned_instagram_accounts']['data'] ?? [],
                     $biz['client_instagram_accounts']['data'] ?? []
                 );
@@ -294,28 +310,36 @@ class InstagramOAuthService
                 }
             }
 
-            if (! $igUserId && $meId) {
-                $ownedResponse = Http::timeout(15)
-                    ->withToken($accessToken)
-                    ->get("{$base}/{$meId}/owned_instagram_accounts", [
-                        'fields' => 'id,username,profile_pic',
-                    ]);
-                $ownedFirst = $ownedResponse->json('data.0');
-                if (! empty($ownedFirst['id'])) {
-                    $profile = $ownedFirst;
-                    $profile['profile_picture_url'] = $profile['profile_pic'] ?? null;
-                    $igUserId = (string) $profile['id'];
+            if (! $igUserId) {
+                $candidateBizIds = array_values(array_unique(array_filter(array_merge($businessIds, [$mePayload['id'] ?? null]))));
+                foreach ($candidateBizIds as $bizId) {
+                    foreach (['instagram_accounts', 'owned_instagram_accounts', 'client_instagram_accounts'] as $edge) {
+                        $edgeResponse = Http::timeout(15)
+                            ->withToken($accessToken)
+                            ->get("{$base}/{$bizId}/{$edge}", [
+                                'fields' => 'id,username,profile_pic',
+                            ]);
+                        $firstIg = $edgeResponse->json('data.0');
+                        if (! empty($firstIg['id'])) {
+                            $profile = $firstIg;
+                            $profile['profile_picture_url'] = $profile['profile_pic'] ?? null;
+                            $igUserId = (string) $profile['id'];
+                            break 2;
+                        }
+                    }
                 }
             }
         }
 
         if (! $igUserId) {
+            $scopeSummary = collect($debugData)->map(fn ($s) => ($s['scope'] ?? '?') . ':' . count($s['target_ids'] ?? []))->implode(', ');
             Log::warning('Instagram Unified Login: no IG account found', [
-                'granular_scopes' => $debugData,
+                'scopes' => $scopeSummary,
+                'me' => $mePayload,
             ]);
             return [
                 'success' => false,
-                'error' => 'No Instagram Professional account was selected or shared during login. Please make sure your Instagram Business/Creator account is added to your Meta Business Portfolio and selected during the login popup.',
+                'error' => 'No Instagram Professional account was selected or shared during login. [Debug: scopes=(' . ($scopeSummary ?: 'none') . '), me_id=' . ($mePayload['id'] ?? 'none') . ']',
             ];
         }
 
