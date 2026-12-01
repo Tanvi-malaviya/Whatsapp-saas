@@ -233,6 +233,8 @@ class InstagramOAuthService
             'access_token' => "{$appId}|{$appSecret}",
         ]);
         $debugData = $debugResponse->json('data.granular_scopes', []);
+        Log::info('Instagram Unified debug_token granular_scopes', ['scopes' => $debugData]);
+
         foreach ($debugData as $scopeItem) {
             $scopeName = $scopeItem['scope'] ?? '';
             if (str_starts_with($scopeName, 'instagram_') && ! empty($scopeItem['target_ids'][0])) {
@@ -248,8 +250,10 @@ class InstagramOAuthService
                     'fields' => 'id,username,name,profile_picture_url',
                 ]);
             $profile = $profileResponse->json() ?? [];
-        } else {
-            // Fallback: check linked Facebook Pages for instagram_business_account
+        }
+
+        // Fallback A: check linked Facebook Pages for instagram_business_account
+        if (! $igUserId) {
             $pagesResponse = Http::timeout(15)
                 ->withToken($accessToken)
                 ->get("{$base}/me/accounts", [
@@ -264,10 +268,54 @@ class InstagramOAuthService
             }
         }
 
+        // Fallback B: check Business Portfolio owned_instagram_accounts / client_instagram_accounts
         if (! $igUserId) {
+            $meResponse = Http::timeout(15)
+                ->withToken($accessToken)
+                ->get("{$base}/me", ['fields' => 'id,name']);
+            $meId = $meResponse->json('id');
+
+            $bizResponse = Http::timeout(15)
+                ->withToken($accessToken)
+                ->get("{$base}/me/businesses", [
+                    'fields' => 'id,name,owned_instagram_accounts{id,username,profile_pic},client_instagram_accounts{id,username,profile_pic}',
+                ]);
+
+            foreach ($bizResponse->json('data', []) as $biz) {
+                $igList = array_merge(
+                    $biz['owned_instagram_accounts']['data'] ?? [],
+                    $biz['client_instagram_accounts']['data'] ?? []
+                );
+                if (! empty($igList[0]['id'])) {
+                    $profile = $igList[0];
+                    $profile['profile_picture_url'] = $profile['profile_pic'] ?? null;
+                    $igUserId = (string) $profile['id'];
+                    break;
+                }
+            }
+
+            if (! $igUserId && $meId) {
+                $ownedResponse = Http::timeout(15)
+                    ->withToken($accessToken)
+                    ->get("{$base}/{$meId}/owned_instagram_accounts", [
+                        'fields' => 'id,username,profile_pic',
+                    ]);
+                $ownedFirst = $ownedResponse->json('data.0');
+                if (! empty($ownedFirst['id'])) {
+                    $profile = $ownedFirst;
+                    $profile['profile_picture_url'] = $profile['profile_pic'] ?? null;
+                    $igUserId = (string) $profile['id'];
+                }
+            }
+        }
+
+        if (! $igUserId) {
+            Log::warning('Instagram Unified Login: no IG account found', [
+                'granular_scopes' => $debugData,
+            ]);
             return [
                 'success' => false,
-                'error' => 'No Instagram Professional account was selected or shared during login.',
+                'error' => 'No Instagram Professional account was selected or shared during login. Please make sure your Instagram Business/Creator account is added to your Meta Business Portfolio and selected during the login popup.',
             ];
         }
 
