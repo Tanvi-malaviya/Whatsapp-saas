@@ -180,6 +180,15 @@ export default function InstagramChannels({
                 if (!popup || popup.closed || typeof popup.closed === 'undefined') {
                     alert('Popup was blocked by your browser. Please allow popups for this site and try again.');
                     setConnecting(false);
+                } else {
+                    // Poll for popup close (handles manual close or Cross-Origin-Opener-Policy severing window.opener)
+                    const pollTimer = window.setInterval(() => {
+                        if (popup.closed) {
+                            window.clearInterval(pollTimer);
+                            setConnecting(false);
+                            router.reload();
+                        }
+                    }, 500);
                 }
             } else {
                 alert(data.error || 'Failed to start Instagram connection.');
