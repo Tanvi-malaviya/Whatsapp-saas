@@ -27,6 +27,7 @@ import {
     CheckSquare,
     Briefcase,
     Megaphone,
+    Instagram,
 } from 'lucide-react';
 import {
     Sidebar,
@@ -85,6 +86,14 @@ export function AppSidebar() {
 
         if (target === '/settings/organization') {
             return current.startsWith('/settings/');
+        }
+
+        if (target === '/instagram/channels') {
+            return current.startsWith('/instagram/channels');
+        }
+
+        if (target === '/instagram/automations') {
+            return current.startsWith('/instagram/automations');
         }
 
         return current === target;
@@ -355,7 +364,49 @@ export function AppSidebar() {
                 </SidebarMenu>
 
                 {/* ========================================================= */}
-                {/* SECTION 3: CRM */}
+                {/* SECTION 3: INSTAGRAM (META) */}
+                {/* ========================================================= */}
+                <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 select-none group-data-[collapsible=icon]:hidden">
+                    Instagram
+                </div>
+                <div className="hidden group-data-[collapsible=icon]:block my-1 w-4 h-px bg-border/50 mx-auto" />
+                <SidebarMenu className="space-y-0.5">
+                    {/* Instagram Channels */}
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={isActive('/instagram/channels')}
+                            className={isActive('/instagram/channels') ? activeClass : inactiveClass}
+                            tooltip="Instagram Channels"
+                        >
+                            <Link href="/instagram/channels" prefetch className="flex items-center w-full">
+                                <Instagram className="size-4 text-pink-600 dark:text-pink-400" />
+                                <span>Channels</span>
+                                <span className="ml-auto flex items-center gap-1 rounded-full bg-pink-500/10 px-1.5 py-0.5 text-[9px] font-bold text-pink-600 group-data-[collapsible=icon]:hidden">
+                                    Meta
+                                </span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+
+                    {/* Comment-to-DM & Bot Automations */}
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={isActive('/instagram/automations')}
+                            className={isActive('/instagram/automations') ? activeClass : inactiveClass}
+                            tooltip="Instagram Bot & Automations"
+                        >
+                            <Link href="/instagram/automations" prefetch className="flex items-center w-full">
+                                <Zap className="size-4 text-purple-600 dark:text-purple-400" />
+                                <span>Comment &amp; DM Bot</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+
+                {/* ========================================================= */}
+                {/* SECTION 4: CRM */}
                 {/* ========================================================= */}
                 <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 select-none group-data-[collapsible=icon]:hidden">
                     CRM

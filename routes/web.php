@@ -12,6 +12,13 @@ Route::inertia('/terms', 'terms')->name('terms');
 Route::get('/webhooks/meta', [\App\Modules\MetaConnection\Http\Controllers\MetaWebhookController::class, 'verify']);
 Route::post('/webhooks/meta', [\App\Modules\MetaConnection\Http\Controllers\MetaWebhookController::class, 'receive']);
 
+// Meta Instagram Reply Bot Webhook Endpoints
+Route::get('/webhooks/instagram', [\App\Modules\Instagram\Http\Controllers\InstagramWebhookController::class, 'verify']);
+Route::post('/webhooks/instagram', [\App\Modules\Instagram\Http\Controllers\InstagramWebhookController::class, 'receive']);
+
+// Instagram OAuth Callback (opens in popup)
+Route::get('/instagram/oauth/callback', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'callback'])->name('instagram.oauth.callback');
+
 Route::post('/webhooks/razorpay', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'webhook']);
 
 // Public Meta Commerce Scheduled Data Feed URL (for automatic background catalog sync)
@@ -50,6 +57,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('channels/{id}/templates', function (string $id) { $channel = \App\Modules\MetaConnection\Models\WhatsAppChannel::findOrFail($id); return response()->json(['templates' => array_values(array_filter(app(\App\Modules\Campaigns\Http\Controllers\CampaignController::class)->getMetaTemplates($channel), fn ($t) => $t['status'] === 'APPROVED'))]); });
     Route::get('channels/{id}', [\App\Modules\MetaConnection\Http\Controllers\WhatsAppChannelController::class, 'show'])->name('channels.show');
     Route::get('whatsapp/channels/{id}', [\App\Modules\MetaConnection\Http\Controllers\WhatsAppChannelController::class, 'show'])->name('whatsapp.channels.show');
+
+    // Instagram Reply Bot Platform (Official Meta Instagram API)
+    Route::get('instagram/channels', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'index'])->name('instagram.channels.index');
+    Route::post('instagram/oauth/connect', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'connect'])->name('instagram.oauth.connect');
+    Route::post('instagram/settings', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'updateSettings'])->name('instagram.settings.update');
+    Route::post('instagram/channels/{id}/test', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'testMessage'])->name('instagram.channels.test');
+    Route::post('instagram/channels/{id}/toggle-bot', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'toggleBot'])->name('instagram.channels.toggle-bot');
+    Route::delete('instagram/channels/{id}', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'destroy'])->name('instagram.channels.destroy');
+
+    Route::get('instagram/automations', [\App\Modules\Instagram\Http\Controllers\InstagramAutomationController::class, 'index'])->name('instagram.automations.index');
+    Route::post('instagram/automations', [\App\Modules\Instagram\Http\Controllers\InstagramAutomationController::class, 'store'])->name('instagram.automations.store');
+    Route::post('instagram/automations/{id}/toggle', [\App\Modules\Instagram\Http\Controllers\InstagramAutomationController::class, 'toggle'])->name('instagram.automations.toggle');
+    Route::delete('instagram/automations/{id}', [\App\Modules\Instagram\Http\Controllers\InstagramAutomationController::class, 'destroy'])->name('instagram.automations.destroy');
 
     // Developers redirect to System Logs
     Route::get('developers', [\App\Http\Controllers\DeveloperController::class, 'index'])->name('developers.index');
