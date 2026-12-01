@@ -17,13 +17,15 @@ class InstagramApiService
     public static function appId(): string
     {
         return PlatformSetting::read('instagram_app_id')
-            ?: config('services.instagram.app_id', '');
+            ?: config('services.instagram.app_id')
+            ?: config('release.meta.app_id', '');
     }
 
     public static function appSecret(): string
     {
         return PlatformSetting::read('instagram_app_secret')
-            ?: config('services.instagram.app_secret', '');
+            ?: config('services.instagram.app_secret')
+            ?: config('release.meta.app_secret', '');
     }
 
     public static function configId(): string
