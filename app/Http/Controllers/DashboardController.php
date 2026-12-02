@@ -46,12 +46,14 @@ class DashboardController extends Controller
         }
 
         // 2. Metrics (Filtered or Workspace-Wide Aggregate across all numbers)
-        $msgQuery = Message::query();
-        if ($filterBySpecificChannel) {
-            $msgQuery->where('channel_id', $selectedChannelId);
-        } elseif ($orgId) {
-            $msgQuery->whereHas('conversation', fn ($cq) => $cq->where('organization_id', $orgId));
-        }
+        $msgQuery = Message::query()->whereHas('conversation', function ($cq) use ($orgId, $filterBySpecificChannel, $selectedChannelId) {
+            if ($orgId) {
+                $cq->where('organization_id', $orgId);
+            }
+            if ($filterBySpecificChannel) {
+                $cq->where('channel_id', $selectedChannelId);
+            }
+        });
 
         $totalMessages = (clone $msgQuery)->count();
         $inboundMessages = (clone $msgQuery)->where('direction', 'inbound')->count();
