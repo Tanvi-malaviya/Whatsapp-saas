@@ -364,7 +364,7 @@ class CommerceController extends Controller
             $batchRequests = [];
             foreach ($products as $p) {
                 $batchRequests[] = [
-                    'method' => 'UPDATE',
+                    'method' => 'CREATE',
                     'data' => [
                         'id' => $p->retailer_id,
                         'title' => $p->name,
@@ -375,6 +375,7 @@ class CommerceController extends Controller
                         'currency' => $p->currency ?? 'INR',
                         'image_link' => $p->image_url,
                         'link' => url('/commerce'),
+                        'brand' => $channel?->name ?: 'Dukan Hisab',
                     ],
                 ];
             }
@@ -383,6 +384,7 @@ class CommerceController extends Controller
                 $batchRes = \Illuminate\Support\Facades\Http::withToken($token)
                     ->post("https://graph.facebook.com/v22.0/{$catalogId}/items_batch", [
                         'item_type' => 'PRODUCT_ITEM',
+                        'allow_upsert' => true,
                         'requests' => $batchRequests,
                     ]);
                 if ($batchRes->successful()) {
