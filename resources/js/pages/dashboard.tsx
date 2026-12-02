@@ -491,7 +491,7 @@ export default function Dashboard({
                     </div>
 
                     {/* RIGHT COLUMN: Official Meta Channel Widget & Test QR (4 cols) */}
-                    <div className="lg:col-span-4 space-y-3.5">
+                    <div className="lg:col-span-4 space-y-3.5 lg:sticky lg:top-4">
                         {/* 1. Official Verified Meta Channel Passport */}
                         {channel ? (
                             <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/[0.08] to-card p-4 shadow-sm space-y-3">
