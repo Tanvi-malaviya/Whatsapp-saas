@@ -172,6 +172,7 @@ export default function CommerceIndex({
             });
             const data = await resp.json();
             setSyncMessage(data.message || 'Meta Catalog ID saved successfully!');
+            router.reload({ only: ['catalogMeta', 'products'] });
             setTimeout(() => setSyncMessage(null), 5000);
         } catch {
             setSyncMessage('Failed to save catalog settings.');
@@ -217,6 +218,7 @@ export default function CommerceIndex({
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as any)?.content || '',
                 },
+                body: JSON.stringify({ catalog_id: catalogIdInput }),
             });
             const data = await resp.json();
             setSyncMessage(data.message || 'Catalog synced with Meta Commerce Manager!');
@@ -1513,15 +1515,6 @@ export default function CommerceIndex({
                                     <span className="text-[10px] text-emerald-200">Catalog Product Card</span>
                                 </div>
                             </div>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setIsPreviewModalOpen(false)}
-                                className="h-6 w-6 p-0 text-white/80 hover:text-white hover:bg-white/10 rounded-full"
-                            >
-                                <X className="size-3.5" />
-                            </Button>
                         </div>
 
                         {selectedProductForPreview && (
