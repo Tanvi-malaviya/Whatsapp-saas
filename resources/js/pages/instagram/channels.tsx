@@ -671,20 +671,21 @@ export default function InstagramChannels({
                     <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 space-y-2 text-xs">
                         <div className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-400">
                             <AlertCircle className="size-4" />
-                            <span>"Invalid platform app" Error Solution</span>
+                            <span>Meta Setup &amp; Troubleshooting Guide</span>
                         </div>
                         <p className="text-muted-foreground text-[11px] leading-relaxed">
-                            જો કનેક્ટ કરતી વખતે <strong>"Invalid platform app"</strong> એરર આવે, તો તેનો અર્થ એ છે કે તમારા Meta Developer App માં હજુ સુધી <strong>Instagram API with Instagram Login</strong> પ્રોડક્ટ ઉમેરાયેલ નથી અથવા ખોટો App ID છે.
+                            If you see <strong>"Invalid platform app"</strong> while connecting, ensure the <strong>Instagram</strong> use case is added and configured in your Meta Developer App.
                         </p>
                         <ol className="list-decimal list-inside space-y-1 text-[11px] text-foreground/90 font-medium">
                             <li>
+                                Open your app on{' '}
                                 <a href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer" className="text-blue-600 underline inline-flex items-center gap-1">
                                     developers.facebook.com <ExternalLink className="size-2.5" />
-                                </a> પર જઈ તમારું App ઓપન કરો.
+                                </a>
                             </li>
-                            <li><strong>Add Product</strong> (Use Cases) પર ક્લિક કરી <strong>Instagram</strong> પસંદ કરો અને <strong>API Setup with Instagram Login</strong> કરો.</li>
-                            <li>ત્યાં આપેલ <strong>Instagram App ID</strong> અને <strong>App Secret</strong> અહીં સેવ કરો.</li>
-                            <li>નીચે આપેલો <strong>Redirect URI</strong> મેટા ડેવલપરમાં Whitelist કરો.</li>
+                            <li>Go to <strong>Use cases</strong> &gt; <strong>Manage messaging &amp; content on Instagram</strong> &gt; <strong>Customize</strong>.</li>
+                            <li>Under <strong>API setup with Unified login</strong>, create a configuration and copy the <strong>Configuration ID</strong>.</li>
+                            <li>Whitelist the <strong>Redirect URI</strong> below in your Meta App settings and save your <strong>App ID</strong> &amp; <strong>App Secret</strong> here.</li>
                         </ol>
                     </div>
 
@@ -706,7 +707,7 @@ export default function InstagramChannels({
                             </Button>
                         </div>
                         <p className="text-[11px] text-muted-foreground">
-                            આ URL ને Meta Developer Console માં <strong>Instagram &gt; API setup with Instagram Login &gt; Valid OAuth Redirect URIs</strong> માં પેસ્ટ કરીને Save કરો:
+                            Add this URL in Meta Developer Console under <strong>Facebook Login for Business &gt; Settings &gt; Valid OAuth Redirect URIs</strong> and save:
                         </p>
                         <div className="rounded bg-background p-2 font-mono text-[11px] border border-border select-all break-all text-primary font-medium">
                             {redirectUri || (typeof window !== 'undefined' ? `${window.location.origin}/instagram/oauth/callback` : '')}
@@ -716,7 +717,7 @@ export default function InstagramChannels({
                     <form onSubmit={handleSaveSettings} className="space-y-3 pt-1">
                         <div className="space-y-1">
                             <Label className="text-xs font-semibold">
-                                Instagram App ID <span className="text-destructive">*</span>
+                                Meta / Instagram App ID <span className="text-destructive">*</span>
                             </Label>
                             <Input
                                 value={settingsAppId}
@@ -726,22 +727,22 @@ export default function InstagramChannels({
                                 className="h-8 text-xs font-mono"
                             />
                             <p className="text-[10px] text-muted-foreground">
-                                Meta App Dashboard નો App ID (Unified Login માટે મેઇન Meta App ID)
+                                Your Meta App ID from App Settings &gt; Basic (for Unified Login, use your main Meta App ID).
                             </p>
                         </div>
 
                         <div className="space-y-1">
                             <Label className="text-xs font-semibold">
-                                Unified Login Configuration ID (`config_id`)
+                                Unified Login Configuration ID (config_id)
                             </Label>
                             <Input
                                 value={settingsConfigId}
                                 onChange={(e) => setSettingsConfigId(e.target.value)}
-                                placeholder="e.g. 123456789012345 (from API setup with Unified login)"
+                                placeholder="e.g. 1680945400491129 (from API setup with Unified login)"
                                 className="h-8 text-xs font-mono"
                             />
                             <p className="text-[10px] text-muted-foreground">
-                                Meta App &gt; Use cases &gt; Instagram &gt; API setup with Unified login માંથી બનાવેલ Config ID અહીં નાખો.
+                                Paste the Configuration ID created under Meta App &gt; Use cases &gt; Instagram &gt; API setup with Unified login.
                             </p>
                         </div>
 
