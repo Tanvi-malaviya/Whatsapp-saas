@@ -263,6 +263,7 @@ class InstagramOAuthService
 
         // Fallback A: check System User assigned_instagram_accounts (/me/assigned_instagram_accounts)
         $mePayload = [];
+        $assignedErr = '';
         if (! $igUserId) {
             $meResponse = Http::timeout(15)
                 ->withToken($accessToken)
@@ -273,26 +274,31 @@ class InstagramOAuthService
             $assignedRes = Http::timeout(15)
                 ->withToken($accessToken)
                 ->get("{$base}/me/assigned_instagram_accounts", [
-                    'fields' => 'id,username,profile_pic',
+                    'fields' => 'id,username',
                 ]);
+            $assignedErr = $assignedRes->json('error.message') ?? '';
             $firstAssigned = $assignedRes->json('data.0');
             if (! empty($firstAssigned['id'])) {
                 $profile = $firstAssigned;
-                $profile['profile_picture_url'] = $profile['profile_pic'] ?? null;
                 $igUserId = (string) $profile['id'];
             }
 
             if (! $igUserId && $meId) {
-                $assignedByIdRes = Http::timeout(15)
-                    ->withToken($accessToken)
-                    ->get("{$base}/{$meId}/assigned_instagram_accounts", [
-                        'fields' => 'id,username,profile_pic',
-                    ]);
-                $firstAssignedById = $assignedByIdRes->json('data.0');
-                if (! empty($firstAssignedById['id'])) {
-                    $profile = $firstAssignedById;
-                    $profile['profile_picture_url'] = $profile['profile_pic'] ?? null;
-                    $igUserId = (string) $profile['id'];
+                foreach (['assigned_instagram_accounts', 'instagram_accounts'] as $edge) {
+                    $assignedByIdRes = Http::timeout(15)
+                        ->withToken($accessToken)
+                        ->get("{$base}/{$meId}/{$edge}", [
+                            'fields' => 'id,username',
+                        ]);
+                    if (! $assignedErr) {
+                        $assignedErr = $assignedByIdRes->json('error.message') ?? '';
+                    }
+                    $firstAssignedById = $assignedByIdRes->json('data.0');
+                    if (! empty($firstAssignedById['id'])) {
+                        $profile = $firstAssignedById;
+                        $igUserId = (string) $profile['id'];
+                        break;
+                    }
                 }
             }
         }
@@ -367,7 +373,7 @@ class InstagramOAuthService
             ]);
             return [
                 'success' => false,
-                'error' => 'No Instagram Professional account was selected or shared during login. [Debug: scopes=(' . ($scopeSummary ?: 'none') . '), me_id=' . ($mePayload['id'] ?? 'none') . ($meErr ? ', me_err=' . $meErr : '') . ']',
+                'error' => 'No Instagram Professional account was selected or shared during login. [Debug: scopes=(' . ($scopeSummary ?: 'none') . '), me_id=' . ($mePayload['id'] ?? 'none') . ($meErr ? ', me_err=' . $meErr : '') . ($assignedErr ? ', assigned_err=' . $assignedErr : '') . ']',
             ];
         }
 
