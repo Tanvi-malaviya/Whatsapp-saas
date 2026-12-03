@@ -84,14 +84,14 @@ class InstagramWebhookController extends Controller
 
             $account->update(['last_webhook_at' => now()]);
 
-            // Handle Messaging entries (Direct Messages)
+            // Handle Messaging entries (Direct Messages & Postbacks)
             if (! empty($entry['messaging'])) {
                 foreach ($entry['messaging'] as $messagingEvent) {
                     $sender = $messagingEvent['sender'] ?? [];
-                    $recipient = $messagingEvent['recipient'] ?? [];
+                    $senderId = (string) ($sender['id'] ?? '');
 
                     // Ignore echo messages sent by the bot itself
-                    if (! empty($messagingEvent['message']['is_echo'])) {
+                    if (! empty($messagingEvent['message']['is_echo']) || ($senderId && $senderId === $igUserId)) {
                         continue;
                     }
 
@@ -101,11 +101,23 @@ class InstagramWebhookController extends Controller
                         } catch (\Throwable $e) {
                             Log::error('Instagram handleIncomingMessage error: ' . $e->getMessage());
                         }
+                    } elseif (! empty($messagingEvent['postback'])) {
+                        try {
+                            $postbackText = (string) ($messagingEvent['postback']['title'] ?? $messagingEvent['postback']['payload'] ?? '');
+                            if ($postbackText !== '') {
+                                $this->engine->handleIncomingMessage($account, [
+                                    'text' => $postbackText,
+                                    'mid' => $messagingEvent['postback']['mid'] ?? null,
+                                ], $sender);
+                            }
+                        } catch (\Throwable $e) {
+                            Log::error('Instagram handleIncomingPostback error: ' . $e->getMessage());
+                        }
                     }
                 }
             }
 
-            // Handle Changes entries (Comments on posts and reels)
+            // Handle Changes entries (Comments on posts and reels, or messages fallback)
             if (! empty($entry['changes'])) {
                 foreach ($entry['changes'] as $change) {
                     $field = $change['field'] ?? '';
@@ -116,6 +128,13 @@ class InstagramWebhookController extends Controller
                             $this->engine->handleIncomingComment($account, $value);
                         } catch (\Throwable $e) {
                             Log::error('Instagram handleIncomingComment error: ' . $e->getMessage());
+                        }
+                    } elseif ($field === 'messages' && ! empty($value['message'])) {
+                        try {
+                            $sender = $value['sender'] ?? ['id' => ($value['from']['id'] ?? '')];
+                            $this->engine->handleIncomingMessage($account, $value['message'], $sender);
+                        } catch (\Throwable $e) {
+                            Log::error('Instagram handleIncomingChangeMessage error: ' . $e->getMessage());
                         }
                     }
                 }
