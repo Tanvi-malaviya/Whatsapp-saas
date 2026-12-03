@@ -295,6 +295,15 @@ class InstagramAutomationEngine
             message: $messagePayload
         );
 
+        // Fallback: if quick_replies caused Meta API to reject, retry with plain text
+        if (! $result['success'] && isset($messagePayload['quick_replies'])) {
+            $result = $this->apiService->sendDirectMessage(
+                account: $account,
+                recipientIgsid: $recipientIgsid,
+                message: ['text' => $text]
+            );
+        }
+
         if ($result['success']) {
             Message::create([
                 'conversation_id' => $conversation->id,
