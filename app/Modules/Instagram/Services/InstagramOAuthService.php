@@ -48,6 +48,9 @@ class InstagramOAuthService
                 'client_id' => $appId,
                 'redirect_uri' => $this->getRedirectUri(),
                 'config_id' => $configId,
+                'display' => 'popup',
+                'override_default_response_type' => 'true',
+                'auth_type' => 'rerequest',
                 'response_type' => 'code',
                 'state' => $stateToken,
             ];
