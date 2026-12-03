@@ -261,16 +261,39 @@ class InstagramOAuthService
             $profile = $profileResponse->json() ?? [];
         }
 
-        // Fallback A: check /me directly (in case token is scoped directly to IG user)
+        // Fallback A: check System User assigned_instagram_accounts (/me/assigned_instagram_accounts)
         $mePayload = [];
         if (! $igUserId) {
             $meResponse = Http::timeout(15)
                 ->withToken($accessToken)
-                ->get("{$base}/me", ['fields' => 'id,name,username,profile_picture_url']);
+                ->get("{$base}/me", ['fields' => 'id,name']);
             $mePayload = $meResponse->json() ?? [];
-            if (! empty($mePayload['username']) && ! empty($mePayload['id'])) {
-                $profile = $mePayload;
-                $igUserId = (string) $mePayload['id'];
+            $meId = $mePayload['id'] ?? null;
+
+            $assignedRes = Http::timeout(15)
+                ->withToken($accessToken)
+                ->get("{$base}/me/assigned_instagram_accounts", [
+                    'fields' => 'id,username,profile_pic',
+                ]);
+            $firstAssigned = $assignedRes->json('data.0');
+            if (! empty($firstAssigned['id'])) {
+                $profile = $firstAssigned;
+                $profile['profile_picture_url'] = $profile['profile_pic'] ?? null;
+                $igUserId = (string) $profile['id'];
+            }
+
+            if (! $igUserId && $meId) {
+                $assignedByIdRes = Http::timeout(15)
+                    ->withToken($accessToken)
+                    ->get("{$base}/{$meId}/assigned_instagram_accounts", [
+                        'fields' => 'id,username,profile_pic',
+                    ]);
+                $firstAssignedById = $assignedByIdRes->json('data.0');
+                if (! empty($firstAssignedById['id'])) {
+                    $profile = $firstAssignedById;
+                    $profile['profile_picture_url'] = $profile['profile_pic'] ?? null;
+                    $igUserId = (string) $profile['id'];
+                }
             }
         }
 
