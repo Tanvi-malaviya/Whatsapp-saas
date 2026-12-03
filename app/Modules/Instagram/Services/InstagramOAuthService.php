@@ -336,13 +336,15 @@ class InstagramOAuthService
 
         if (! $igUserId) {
             $scopeSummary = collect($debugData)->map(fn ($s) => ($s['scope'] ?? '?') . ':' . count($s['target_ids'] ?? []))->implode(', ');
+            $meErr = $mePayload['error']['message'] ?? '';
             Log::warning('Instagram Unified Login: no IG account found', [
                 'scopes' => $scopeSummary,
                 'me' => $mePayload,
+                'debug' => $debugPayload,
             ]);
             return [
                 'success' => false,
-                'error' => 'No Instagram Professional account was selected or shared during login. [Debug: scopes=(' . ($scopeSummary ?: 'none') . '), me_id=' . ($mePayload['id'] ?? 'none') . ']',
+                'error' => 'No Instagram Professional account was selected or shared during login. [Debug: scopes=(' . ($scopeSummary ?: 'none') . '), me_id=' . ($mePayload['id'] ?? 'none') . ($meErr ? ', me_err=' . $meErr : '') . ']',
             ];
         }
 
