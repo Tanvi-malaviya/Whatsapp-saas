@@ -7,6 +7,7 @@ use App\Models\PlatformSetting;
 use App\Modules\Instagram\Models\InstagramAccount;
 use App\Modules\Instagram\Services\InstagramApiService;
 use App\Modules\Instagram\Services\InstagramAutomationEngine;
+use App\Modules\Messaging\Models\WebhookInbox;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
@@ -65,20 +66,46 @@ class InstagramWebhookController extends Controller
         $payload = $request->all();
         $entries = $payload['entry'] ?? [];
 
+        // Log raw webhook to System Logs (WebhookInbox) for visibility & debugging
+        try {
+            $firstEntryId = (string) ($entries[0]['id'] ?? '');
+            $matchedAccount = $firstEntryId
+                ? InstagramAccount::withoutGlobalScopes()->where('ig_user_id', $firstEntryId)->first()
+                : null;
+            WebhookInbox::create([
+                'organization_id' => $matchedAccount?->organization_id,
+                'provider' => 'meta_instagram',
+                'event_id' => 'ig_evt_' . uniqid(),
+                'payload' => $payload,
+                'status' => 'received',
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Failed to log Instagram webhook to WebhookInbox: ' . $e->getMessage());
+        }
+
         // Golden rule: process fast and respond 200
         foreach ($entries as $entry) {
             $igUserId = (string) ($entry['id'] ?? '');
-            if (! $igUserId) {
-                continue;
-            }
+            $recipientId = (string) ($entry['messaging'][0]['recipient']['id'] ?? '');
 
-            // Find connected account by ig_user_id
+            // Find connected account by entry.id or messaging.recipient.id
             $account = InstagramAccount::withoutGlobalScopes()
-                ->where('ig_user_id', $igUserId)
+                ->where(function ($q) use ($igUserId, $recipientId) {
+                    if ($igUserId) {
+                        $q->where('ig_user_id', $igUserId);
+                    }
+                    if ($recipientId) {
+                        $q->orWhere('ig_user_id', $recipientId);
+                    }
+                })
                 ->where('status', '!=', 'revoked')
                 ->first();
 
             if (! $account) {
+                Log::warning('Instagram webhook: no matching account found', [
+                    'entry_id' => $igUserId,
+                    'recipient_id' => $recipientId,
+                ]);
                 continue;
             }
 
