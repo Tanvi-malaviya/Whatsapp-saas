@@ -487,36 +487,45 @@ class AdminController extends Controller
             $userData['is_super_admin'] = (bool) $request->input('is_super_admin', false);
         }
 
-        $user = User::create($userData);
-        $user->markEmailAsVerified();
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $validated, $userData) {
+            $user = User::create($userData);
+            $user->markEmailAsVerified();
+            $user->generateReferralCode();
 
-        // Auto-provision Workspace for user
-        $wsName = !empty($validated['workspace_name'])
-            ? $validated['workspace_name']
-            : ($validated['name'] . "'s Workspace");
-        $slug = Str::slug($wsName) . '-' . rand(100, 999);
+            // Auto-provision Workspace for user
+            $wsName = ! empty($validated['workspace_name'])
+                ? $validated['workspace_name']
+                : ($validated['name'] . "'s Workspace");
+            $slug = Str::slug($wsName) . '-' . rand(100, 999);
 
-        $validityDays = (int) PlatformSetting::read('subscription_validity_days', 365);
-        $annualPricePaise = (int) PlatformSetting::read('subscription_annual_price_paise', 999900);
+            try {
+                $validityDays = (int) PlatformSetting::read('subscription_validity_days', 365);
+                $annualPricePaise = (int) PlatformSetting::read('subscription_annual_price_paise', 999900);
+            } catch (\Throwable $e) {
+                $validityDays = 365;
+                $annualPricePaise = 999900;
+            }
 
-        $orgData = [
-            'name' => $wsName,
-            'slug' => $slug,
-            'subscription_plan' => 'annual',
-            'subscription_expires_at' => now()->addDays($validityDays),
-            'subscription_price_paise' => $annualPricePaise,
-            'status' => 'active',
-        ];
+            $orgData = [
+                'name' => $wsName,
+                'slug' => $slug,
+                'subscription_plan' => 'annual',
+                'subscription_expires_at' => now()->addDays($validityDays ?: 365),
+                'subscription_price_paise' => $annualPricePaise,
+                'status' => 'active',
+            ];
 
-        if (Schema::hasColumn('organizations', 'max_channels')) {
-            $orgData['max_channels'] = $request->has('max_channels') ? (int) $request->input('max_channels') : 1;
-        }
+            if (Schema::hasColumn('organizations', 'max_channels')) {
+                $orgData['max_channels'] = $request->has('max_channels') ? (int) $request->input('max_channels') : 1;
+            }
 
-        $org = Organization::create($orgData);
-        $user->organizations()->attach($org->id, ['role' => 'Owner']);
-        $user->update(['current_organization_id' => $org->id]);
+            $org = Organization::create($orgData);
+            $org->getOrCreateWallet();
+            $user->organizations()->attach($org->id, ['role' => 'Owner']);
+            $user->update(['current_organization_id' => $org->id]);
 
-        return back()->with('success', "New user '{$user->name}' ({$user->email}) and workspace '{$org->name}' created successfully!");
+            return back()->with('success', "New user '{$user->name}' ({$user->email}) and workspace '{$org->name}' created successfully!");
+        });
     }
 
     /**
