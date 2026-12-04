@@ -388,7 +388,7 @@ export default function InstagramChannels({
                                 const isPaused = account.status === 'paused';
 
                                 return (
-                                    <Card key={account.id} className="border-border/80 overflow-hidden hover:shadow-md transition-all bg-card">
+                                    <Card key={account.id} className="py-0 gap-0 border-border/80 overflow-hidden hover:shadow-md transition-all bg-card">
                                         {/* Top Instagram Accent Strip */}
                                         <div className={`h-1 w-full ${isActive ? 'bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888]' : isPaused ? 'bg-amber-400' : 'bg-destructive'}`} />
 
