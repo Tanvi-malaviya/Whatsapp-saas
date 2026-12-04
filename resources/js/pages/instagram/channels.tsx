@@ -349,14 +349,6 @@ export default function InstagramChannels({
                                 {accounts.length}
                             </Badge>
                         </h2>
-                        <button
-                            type="button"
-                            onClick={() => setIsChecklistOpen(true)}
-                            className="text-[11px] font-medium text-pink-600 dark:text-pink-400 hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                            <Sparkles className="size-3" />
-                            Connected Tools Setup Guide
-                        </button>
                     </div>
 
                     {accounts.length === 0 ? (
