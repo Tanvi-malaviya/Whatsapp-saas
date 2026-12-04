@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     Instagram,
     Plus,
@@ -21,6 +21,7 @@ import {
     Info,
     Settings,
     Key,
+    Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -248,97 +249,120 @@ export default function InstagramChannels({
         <>
             <Head title="Instagram Channels & Connect" />
 
-            <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6 max-w-7xl mx-auto w-full">
+            <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6 max-w-7xl mx-auto w-full">
                 {/* Header Banner */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/80 pb-4">
                     <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <div className="size-8 rounded-lg bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white shadow-xs">
-                                <Instagram className="size-4.5" />
+                        <div className="flex items-center gap-2.5">
+                            <div className="size-9 rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white shadow-sm">
+                                <Instagram className="size-5" />
                             </div>
-                            <h1 className="text-xl font-bold tracking-tight text-foreground">
-                                Instagram Channels
-                            </h1>
-                            <Badge variant="outline" className="text-[10px] uppercase font-semibold text-pink-600 border-pink-500/30 bg-pink-500/5">
-                                Official Meta API
-                            </Badge>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <h1 className="text-xl font-bold tracking-tight text-foreground">
+                                        Instagram Channels
+                                    </h1>
+                                    <Badge variant="outline" className="text-[10px] uppercase font-semibold text-pink-600 border-pink-500/30 bg-pink-500/5">
+                                        Official Meta API
+                                    </Badge>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    Manage connected Instagram Business &amp; Creator accounts for Comment-to-DM, keyword bots, and shared inbox.
+                                </p>
+                            </div>
                         </div>
-                        <p className="text-xs sm:text-sm text-muted-foreground">
-                            Connect your Instagram Professional (Business or Creator) account for automated Comment-to-DM, keyword replies, and team inbox.
-                        </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <Button
                             variant="outline"
                             size="sm"
                             onClick={() => setIsSettingsOpen(true)}
-                            className="gap-1.5 h-9 text-xs"
+                            className="gap-1.5 h-8.5 text-xs font-medium"
                         >
                             <Settings className="size-3.5 text-muted-foreground" />
-                            Meta App Config
+                            Meta Config
                         </Button>
                         <Button
                             variant="outline"
                             size="sm"
                             onClick={() => setIsChecklistOpen(true)}
-                            className="gap-1.5 h-9 text-xs"
+                            className="gap-1.5 h-8.5 text-xs font-medium"
                         >
                             <HelpCircle className="size-3.5 text-muted-foreground" />
-                            Connection Checklist
+                            Checklist
                         </Button>
                         <Button
                             size="sm"
                             onClick={handleConnectClick}
                             disabled={connecting}
-                            className="bg-gradient-to-r from-[#e1306c] to-[#c13584] hover:opacity-95 text-white gap-1.5 h-9 text-xs shadow-xs font-semibold"
+                            className="bg-gradient-to-r from-[#e1306c] to-[#c13584] hover:opacity-95 text-white gap-1.5 h-8.5 px-3.5 text-xs shadow-sm font-semibold"
                         >
-                            <Instagram className="size-3.5" />
+                            <Plus className="size-3.5" />
                             {connecting ? 'Connecting...' : 'Connect Instagram'}
                         </Button>
                     </div>
                 </div>
 
-                {/* Important Notice Checklist Reminder */}
-                <Card className="border-pink-500/20 bg-gradient-to-r from-pink-500/5 via-purple-500/5 to-transparent">
-                    <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-                        <div className="flex items-center gap-3">
-                            <div className="size-8 rounded-full bg-pink-500/10 text-pink-600 flex items-center justify-center shrink-0">
-                                <Sparkles className="size-4" />
-                            </div>
-                            <div className="space-y-0.5">
-                                <p className="font-semibold text-foreground">One-Click Instagram Login (No Facebook Page Required)</p>
-                                <p className="text-muted-foreground text-[11px]">
-                                    Customers log in with Instagram credentials directly. Make sure "Connected Tools" is enabled in Instagram Message Settings.
-                                </p>
-                            </div>
+                {/* Compact Overview Strip */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 flex items-center justify-between shadow-2xs">
+                        <div>
+                            <p className="text-[11px] font-medium text-muted-foreground">Connected Accounts</p>
+                            <p className="text-lg font-extrabold text-foreground mt-0.5">{accounts.length}</p>
                         </div>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setIsChecklistOpen(true)}
-                            className="text-pink-600 dark:text-pink-400 hover:text-pink-700 hover:bg-pink-500/10 text-xs shrink-0 h-8 font-medium"
-                        >
-                            View Checklist &rarr;
+                        <div className="size-9 rounded-lg bg-pink-500/10 text-pink-600 flex items-center justify-center">
+                            <Instagram className="size-4.5" />
+                        </div>
+                    </div>
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 flex items-center justify-between shadow-2xs">
+                        <div>
+                            <p className="text-[11px] font-medium text-muted-foreground">Active Bots</p>
+                            <p className="text-lg font-extrabold text-emerald-600 mt-0.5">
+                                {accounts.filter((a) => a.status === 'active').length}
+                            </p>
+                        </div>
+                        <div className="size-9 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                            <CheckCircle2 className="size-4.5" />
+                        </div>
+                    </div>
+                    <div className="rounded-xl border border-pink-500/20 bg-gradient-to-r from-pink-500/[0.06] to-purple-500/[0.04] p-3.5 flex items-center justify-between shadow-2xs">
+                        <div className="min-w-0 pr-2">
+                            <p className="text-xs font-bold text-foreground truncate">Automation Rules</p>
+                            <p className="text-[11px] text-muted-foreground truncate">Configure Comment-to-DM &amp; keywords</p>
+                        </div>
+                        <Button size="sm" variant="outline" className="h-7.5 text-[11px] font-semibold gap-1 border-pink-500/30 text-pink-600 hover:bg-pink-500/10 shrink-0" asChild>
+                            <Link href="/instagram/automations">
+                                <Zap className="size-3" />
+                                Bot Rules
+                            </Link>
                         </Button>
-                    </CardContent>
-                </Card>
+                    </div>
+                </div>
 
                 {/* Connected Accounts List */}
                 <div className="space-y-3">
                     <div className="flex items-center justify-between">
                         <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
                             <span>Connected Accounts</span>
-                            <Badge variant="secondary" className="text-xs">
+                            <Badge variant="secondary" className="text-[11px] px-2 py-0">
                                 {accounts.length}
                             </Badge>
                         </h2>
+                        <button
+                            type="button"
+                            onClick={() => setIsChecklistOpen(true)}
+                            className="text-[11px] font-medium text-pink-600 dark:text-pink-400 hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                            <Sparkles className="size-3" />
+                            Connected Tools Setup Guide
+                        </button>
                     </div>
 
                     {accounts.length === 0 ? (
-                        <Card className="border-border">
+                        <Card className="border-dashed border-2 border-border">
                             <CardContent className="flex flex-col items-center justify-center p-12 text-center">
-                                <div className="size-14 rounded-full bg-pink-500/10 flex items-center justify-center text-pink-600 mb-3">
+                                <div className="size-14 rounded-2xl bg-gradient-to-tr from-[#f09433]/15 via-[#dc2743]/15 to-[#bc1888]/15 flex items-center justify-center text-pink-600 mb-3">
                                     <Instagram className="size-7" />
                                 </div>
                                 <h3 className="text-base font-bold text-foreground">
@@ -350,7 +374,7 @@ export default function InstagramChannels({
                                 <Button
                                     onClick={handleConnectClick}
                                     disabled={connecting}
-                                    className="bg-gradient-to-r from-[#e1306c] to-[#c13584] hover:opacity-95 text-white text-xs font-semibold gap-1.5 h-9 px-4 shadow-xs"
+                                    className="bg-gradient-to-r from-[#e1306c] to-[#c13584] hover:opacity-95 text-white text-xs font-semibold gap-1.5 h-9 px-4 shadow-sm"
                                 >
                                     <Instagram className="size-4" />
                                     Connect Your First Account
@@ -362,36 +386,45 @@ export default function InstagramChannels({
                             {accounts.map((account) => {
                                 const isActive = account.status === 'active';
                                 const isPaused = account.status === 'paused';
-                                const needsReconnect = account.status === 'reconnect_needed';
 
                                 return (
-                                    <Card key={account.id} className="border-border overflow-hidden hover:shadow-xs transition-shadow">
-                                        <CardHeader className="p-4 pb-3 flex flex-row items-start justify-between space-y-0">
+                                    <Card key={account.id} className="border-border/80 overflow-hidden hover:shadow-md transition-all bg-card">
+                                        {/* Top Instagram Accent Strip */}
+                                        <div className={`h-1 w-full ${isActive ? 'bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888]' : isPaused ? 'bg-amber-400' : 'bg-destructive'}`} />
+
+                                        <CardHeader className="p-4 pb-3 flex flex-row items-center justify-between space-y-0 gap-2">
                                             <div className="flex items-center gap-3 min-w-0">
-                                                {account.profile_picture_url ? (
-                                                    <img
-                                                        src={account.profile_picture_url}
-                                                        alt={account.username}
-                                                        className="size-11 rounded-full object-cover border border-border shrink-0"
+                                                <div className="relative shrink-0">
+                                                    {account.profile_picture_url ? (
+                                                        <img
+                                                            src={account.profile_picture_url}
+                                                            alt={account.username}
+                                                            className="size-11 rounded-full object-cover ring-2 ring-pink-500/30 ring-offset-2 ring-offset-background"
+                                                        />
+                                                    ) : (
+                                                        <div className="size-11 rounded-full bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white font-bold text-base ring-2 ring-pink-500/20 ring-offset-2 ring-offset-background">
+                                                            {account.username.charAt(0).toUpperCase()}
+                                                        </div>
+                                                    )}
+                                                    <span
+                                                        className={`absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-card ${
+                                                            isActive ? 'bg-emerald-500' : isPaused ? 'bg-amber-500' : 'bg-destructive'
+                                                        }`}
                                                     />
-                                                ) : (
-                                                    <div className="size-11 rounded-full bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white font-bold text-sm shrink-0">
-                                                        {account.username.charAt(0).toUpperCase()}
-                                                    </div>
-                                                )}
+                                                </div>
                                                 <div className="min-w-0">
                                                     <CardTitle className="text-sm font-bold truncate flex items-center gap-1.5">
                                                         <span>@{account.username}</span>
                                                     </CardTitle>
-                                                    <CardDescription className="text-xs truncate">
-                                                        {account.name || 'Instagram Creator/Business'}
+                                                    <CardDescription className="text-[11px] truncate font-mono text-muted-foreground/80">
+                                                        ID: {account.ig_user_id}
                                                     </CardDescription>
                                                 </div>
                                             </div>
 
                                             <Badge
                                                 variant="outline"
-                                                className={`text-[10px] font-semibold uppercase ${
+                                                className={`text-[10px] font-bold uppercase shrink-0 ${
                                                     isActive
                                                         ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
                                                         : isPaused
@@ -404,39 +437,41 @@ export default function InstagramChannels({
                                         </CardHeader>
 
                                         <CardContent className="p-4 pt-1 space-y-3 text-xs">
-                                            {/* Health & Status Panel (Section 8.5) */}
-                                            <div className="rounded-lg bg-muted/40 p-2.5 space-y-1.5 text-[11px]">
-                                                <div className="flex items-center justify-between text-muted-foreground">
-                                                    <span className="flex items-center gap-1">
-                                                        <Clock className="size-3" /> Token Validity:
+                                            {/* Clean 2-col Health & Status Grid */}
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <div className="rounded-lg bg-muted/40 border border-border/50 p-2">
+                                                    <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                                                        <Clock className="size-3 text-emerald-600" /> Token
                                                     </span>
-                                                    <span className={`font-semibold ${account.is_expiring_soon ? 'text-amber-600' : 'text-foreground'}`}>
+                                                    <p className={`text-[11px] font-bold mt-0.5 truncate ${account.is_expiring_soon ? 'text-amber-600' : 'text-foreground'}`}>
                                                         {account.days_until_token_expiry !== null
-                                                            ? `${account.days_until_token_expiry} days remaining`
+                                                            ? `${account.days_until_token_expiry}d left`
                                                             : 'Active'}
-                                                    </span>
+                                                    </p>
                                                 </div>
-                                                <div className="flex items-center justify-between text-muted-foreground">
-                                                    <span className="flex items-center gap-1">
-                                                        <Radio className="size-3" /> Last Webhook:
+                                                <div className="rounded-lg bg-muted/40 border border-border/50 p-2">
+                                                    <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                                                        <Radio className="size-3 text-pink-600" /> Last Webhook
                                                     </span>
-                                                    <span className="text-foreground">{account.last_webhook_at}</span>
+                                                    <p className="text-[11px] font-semibold text-foreground mt-0.5 truncate" title={account.last_webhook_at}>
+                                                        {account.last_webhook_at}
+                                                    </p>
                                                 </div>
                                             </div>
 
                                             {account.last_error && (
-                                                <div className="flex items-start gap-1.5 p-2 rounded bg-destructive/10 text-destructive text-[11px]">
+                                                <div className="flex items-start gap-1.5 p-2 rounded-lg bg-destructive/10 text-destructive text-[11px]">
                                                     <AlertCircle className="size-3.5 shrink-0 mt-0.5" />
-                                                    <span className="leading-tight">{account.last_error}</span>
+                                                    <span className="leading-tight line-clamp-2">{account.last_error}</span>
                                                 </div>
                                             )}
 
                                             {/* Action buttons */}
-                                            <div className="flex items-center gap-2 pt-1 border-t border-border/60">
+                                            <div className="flex items-center gap-1.5 pt-2 border-t border-border/60">
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
-                                                    className="h-8 text-[11px] gap-1 flex-1 font-medium"
+                                                    className="h-8 text-[11px] gap-1.5 flex-1 font-semibold border-pink-500/20 hover:bg-pink-500/10 hover:text-pink-600"
                                                     onClick={() => setTestModalAccount(account)}
                                                 >
                                                     <Send className="size-3 text-pink-600" />
@@ -446,7 +481,7 @@ export default function InstagramChannels({
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
-                                                    className={`h-8 text-[11px] gap-1 font-medium ${isPaused ? 'text-emerald-600' : 'text-muted-foreground'}`}
+                                                    className={`h-8 text-[11px] gap-1 px-2.5 font-medium ${isPaused ? 'text-emerald-600 border-emerald-500/30' : 'text-muted-foreground'}`}
                                                     onClick={() => handleToggleBot(account.id)}
                                                     title={isPaused ? 'Resume automated replies' : 'Pause automated replies'}
                                                 >
@@ -457,7 +492,7 @@ export default function InstagramChannels({
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
-                                                    className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                                                    className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                                                     onClick={() => setDisconnectAccount(account)}
                                                     title="Disconnect account"
                                                 >
@@ -472,16 +507,21 @@ export default function InstagramChannels({
                     )}
                 </div>
 
-                {/* Webhook Endpoint & Meta Setup Information */}
-                <Card className="border-border">
-                    <CardHeader className="p-4 pb-2">
-                        <CardTitle className="text-sm font-bold flex items-center gap-2">
-                            <Shield className="size-4 text-primary" />
-                            Official Meta Instagram Webhook Configuration
-                        </CardTitle>
-                        <CardDescription className="text-xs">
-                            Meta sends live Instagram DMs and comment events to this verified HTTPS endpoint.
-                        </CardDescription>
+                {/* Compact Webhook Endpoint & Meta Setup Bar */}
+                <Card className="border-border/80 bg-muted/20">
+                    <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+                        <div className="space-y-0.5">
+                            <CardTitle className="text-xs font-bold flex items-center gap-2 uppercase tracking-wider text-muted-foreground">
+                                <Shield className="size-3.5 text-emerald-600" />
+                                Meta Instagram Webhook Endpoint
+                            </CardTitle>
+                            <CardDescription className="text-[11px]">
+                                Verified HTTPS callback for live DMs &amp; comments.
+                            </CardDescription>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/30">
+                            HTTPS Ready
+                        </Badge>
                     </CardHeader>
                     <CardContent className="p-4 pt-2 space-y-3 text-xs">
                         <div className="grid gap-3 sm:grid-cols-2">
@@ -491,12 +531,12 @@ export default function InstagramChannels({
                                     <Input
                                         readOnly
                                         value={webhookUrl}
-                                        className="h-8 text-xs font-mono bg-muted/40"
+                                        className="h-8 text-xs font-mono bg-background"
                                     />
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        className="h-8 px-2.5 shrink-0"
+                                        className="h-8 px-2.5 shrink-0 bg-background"
                                         onClick={() => copyToClipboard(webhookUrl, 'webhook')}
                                     >
                                         {copiedWebhook ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
@@ -510,12 +550,12 @@ export default function InstagramChannels({
                                     <Input
                                         readOnly
                                         value={verifyToken}
-                                        className="h-8 text-xs font-mono bg-muted/40"
+                                        className="h-8 text-xs font-mono bg-background"
                                     />
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        className="h-8 px-2.5 shrink-0"
+                                        className="h-8 px-2.5 shrink-0 bg-background"
                                         onClick={() => copyToClipboard(verifyToken, 'token')}
                                     >
                                         {copiedToken ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
