@@ -76,6 +76,7 @@ export default function InstagramChannels({
     verifyToken,
 }: Props) {
     const [connecting, setConnecting] = useState(false);
+    const [blockedPopupUrl, setBlockedPopupUrl] = useState<string | null>(null);
     const [copiedWebhook, setCopiedWebhook] = useState(false);
     const [copiedToken, setCopiedToken] = useState(false);
     const [copiedRedirect, setCopiedRedirect] = useState(false);
@@ -154,6 +155,13 @@ export default function InstagramChannels({
 
     const handleConnectClick = async () => {
         setConnecting(true);
+        setBlockedPopupUrl(null);
+
+        // Request browser notification permission if not yet decided
+        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+        }
+
         try {
             const response = await fetch('/instagram/oauth/connect', {
                 method: 'POST',
@@ -179,7 +187,7 @@ export default function InstagramChannels({
                 );
 
                 if (!popup || popup.closed || typeof popup.closed === 'undefined') {
-                    alert('Popup was blocked by your browser. Please allow popups for this site and try again.');
+                    setBlockedPopupUrl(data.authorize_url);
                     setConnecting(false);
                 } else {
                     // Poll for popup close (handles manual close or Cross-Origin-Opener-Policy severing window.opener)
@@ -339,6 +347,34 @@ export default function InstagramChannels({
                         </Button>
                     </div>
                 </div>
+
+                {/* Popup Blocked Warning Banner */}
+                {blockedPopupUrl && (
+                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div className="flex items-start gap-2.5">
+                            <AlertCircle className="size-4 text-amber-600 shrink-0 mt-0.5" />
+                            <div>
+                                <p className="font-bold text-foreground">Browser Popup Was Blocked</p>
+                                <p className="text-muted-foreground text-[11px]">
+                                    Please allow Pop-ups &amp; Notifications in your browser address bar, or click the button to open the login window directly.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                            <Button
+                                size="sm"
+                                className="h-8 text-xs bg-amber-600 hover:bg-amber-700 text-white font-semibold gap-1.5"
+                                onClick={() => {
+                                    window.open(blockedPopupUrl, '_blank', 'noopener,noreferrer');
+                                    setBlockedPopupUrl(null);
+                                }}
+                            >
+                                <ExternalLink className="size-3.5" />
+                                Open Login Window
+                            </Button>
+                        </div>
+                    </div>
+                )}
 
                 {/* Connected Accounts List */}
                 <div className="space-y-3">
