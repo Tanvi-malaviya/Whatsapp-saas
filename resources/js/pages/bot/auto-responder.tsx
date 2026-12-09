@@ -301,27 +301,12 @@ export default function AutoResponder({ settings = {}, initialRules = [], hasSav
                     </div>
                 )}
 
-                {/* Compact Action Toolbar */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/60 pb-3.5">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <Badge
-                            variant="outline"
-                            className="text-xs bg-[#47b672]/10 text-[#28804c] dark:text-[#52c480] border-[#47b672]/30"
-                        >
-                            Keyword Replies
-                        </Badge>
-                        <Badge
-                            variant="outline"
-                            className={`text-[11px] ${
-                                hasSaved
-                                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'
-                                    : 'bg-muted text-muted-foreground border-border'
-                            }`}
-                        >
-                            {hasSaved ? `Saved in Database (${rules.length} rules)` : 'No Saved Data (Default Placeholders)'}
-                        </Badge>
-                        <p className="text-xs text-muted-foreground">
-                            Automatically reply when a customer types specific words (e.g. Hi, Fees, Price) along with welcome &amp; away messages.
+                {/* Page Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
+                    <div className="space-y-1">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Auto responder</h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground">
+                            Automatic replies for first messages, after-hours messages and keywords like &quot;price&quot;.
                         </p>
                     </div>
 

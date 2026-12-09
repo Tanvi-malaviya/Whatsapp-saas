@@ -137,33 +137,14 @@ export default function WhatsAppConnect({
         <>
             <Head title="WhatsApp Channels & Phone Number Management" />
 
-            <div className="flex flex-1 flex-col gap-4 p-3.5 sm:p-5 max-w-5xl mx-auto w-full min-w-0 overflow-x-hidden font-sans">
-                {/* Compact Action Toolbar */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3.5">
+            <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6 w-full min-w-0 overflow-x-clip font-sans">
+                {/* Page Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-600">
-                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                Meta Cloud API
-                            </span>
-                            {maxChannels <= 0 ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 text-[10px] font-semibold text-purple-600 dark:text-purple-400">
-                                    <Sparkles className="size-2.5" /> Unlimited Numbers Plan
-                                </span>
-                            ) : (
-                                <span
-                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
-                                        canAddMore
-                                            ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-                                            : 'bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold'
-                                    }`}
-                                >
-                                    Allowance: {channelsCount}/{maxChannels} Used {maxChannels === 1 ? '(Single Number)' : `(Max ${maxChannels})`}
-                                </span>
-                            )}
-                        </div>
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">WhatsApp numbers</h1>
                         <p className="text-xs text-muted-foreground">
-                            Connect numbers directly with Meta to manage live messaging, broadcasts, and automated bot flows.
+                            Your business numbers connected through Meta.{' '}
+                            {maxChannels > 0 ? `You are using ${channelsCount} of ${maxChannels} slots.` : 'Unlimited numbers plan active.'}
                         </p>
                     </div>
 
@@ -236,99 +217,114 @@ export default function WhatsAppConnect({
                             </Button>
                         </Card>
                     ) : (
-                        <div className="grid grid-cols-1 gap-3">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             {channels.map((ch) => (
                                 <Card
                                     key={ch.id}
-                                    className="border-border/80 bg-card overflow-hidden shadow-2xs hover:border-primary/40 hover:shadow-xs transition-all rounded-2xl"
+                                    className="border-border/80 bg-card overflow-hidden shadow-2xs hover:border-emerald-500/40 transition-all rounded-2xl"
                                 >
-                                    <div className="flex flex-col md:flex-row md:items-center justify-between p-4 gap-4 min-w-0">
-                                        <div className="flex items-start gap-3.5 min-w-0">
-                                            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-bold mt-0.5">
-                                                <Smartphone className="size-5" />
-                                            </div>
-                                            <div className="space-y-1 min-w-0 flex-1">
-                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                    <h3 className="text-sm font-bold text-foreground truncate">
-                                                        {ch.name}
-                                                    </h3>
-                                                    {ch.is_default && (
-                                                        <Badge className="bg-primary text-primary-foreground text-[10px] font-semibold py-0 px-2">
-                                                            DEFAULT
-                                                        </Badge>
-                                                    )}
-                                                    <Badge
-                                                        variant="outline"
-                                                        className={`text-[10px] py-0 px-2 font-semibold ${
-                                                            ch.quality_rating === 'GREEN'
-                                                                ? 'border-emerald-500/30 text-emerald-600 bg-emerald-500/10'
-                                                                : ch.quality_rating === 'YELLOW'
-                                                                ? 'border-amber-500/30 text-amber-600 bg-amber-500/10'
-                                                                : 'border-destructive/30 text-destructive bg-destructive/10'
-                                                        }`}
-                                                    >
-                                                        QUALITY: {ch.quality_rating || 'GREEN'}
-                                                    </Badge>
-                                                    <Badge variant="outline" className="text-[10px] text-muted-foreground border-border/80 py-0 px-1.5">
-                                                        {ch.messaging_limit || 'TIER_1K'}
-                                                    </Badge>
+                                    <div className="p-4 sm:p-5 space-y-4">
+                                        {/* Top Row: Icon + Name + Default + Connected */}
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                                    <Smartphone className="size-5" />
                                                 </div>
+                                                <div className="min-w-0">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <h3 className="text-sm font-bold text-foreground truncate">
+                                                            {ch.name}
+                                                        </h3>
+                                                        {ch.is_default && (
+                                                            <span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                                                                Default
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs font-semibold text-muted-foreground mt-0.5">
+                                                        {ch.phone_number || 'Registered'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                                                <span className="size-1.5 rounded-full bg-emerald-500" />
+                                                Connected
+                                            </span>
+                                        </div>
 
-                                                <p className="text-xs font-mono text-muted-foreground flex flex-wrap items-center gap-2">
-                                                    <span>
-                                                        Number:{' '}
-                                                        <strong className="text-foreground text-emerald-600 dark:text-emerald-400 font-semibold">
-                                                            {ch.phone_number || 'Registered'}
-                                                        </strong>
-                                                    </span>
-                                                    <span>•</span>
-                                                    <span>Phone ID: <span className="font-semibold text-foreground">{ch.phone_number_id}</span></span>
-                                                    <span>•</span>
-                                                    <span>WABA ID: <span className="font-semibold text-foreground">{ch.waba_id}</span></span>
+                                        {/* 3 Mini-Tiles: Quality, Daily limit, Webhook */}
+                                        <div className="grid grid-cols-3 gap-2.5">
+                                            <div className="rounded-xl bg-muted/40 border border-border/50 p-2.5">
+                                                <p className="text-[10px] font-medium text-muted-foreground">Quality</p>
+                                                <p className={`text-xs font-bold mt-0.5 ${
+                                                    ch.quality_rating === 'GREEN'
+                                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                                        : 'text-amber-600 dark:text-amber-400'
+                                                }`}>
+                                                    {ch.quality_rating || 'Pending'}
+                                                </p>
+                                            </div>
+                                            <div className="rounded-xl bg-muted/40 border border-border/50 p-2.5">
+                                                <p className="text-[10px] font-medium text-muted-foreground">Daily limit</p>
+                                                <p className="text-xs font-bold text-foreground mt-0.5">
+                                                    {ch.messaging_limit || '250 chats'}
+                                                </p>
+                                            </div>
+                                            <div className="rounded-xl bg-muted/40 border border-border/50 p-2.5">
+                                                <p className="text-[10px] font-medium text-muted-foreground">Webhook</p>
+                                                <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                                    Listening
                                                 </p>
                                             </div>
                                         </div>
 
-                                        {/* Actions Per Active Channel: Sync from Meta, Details & Test, Make Default, Disconnect */}
-                                        <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto pt-2.5 md:pt-0 border-t md:border-t-0 border-border/60">
-                                            {/* Sync from Meta inside Active Channel */}
+                                        {/* Collapsible Technical IDs */}
+                                        <details className="text-xs text-muted-foreground">
+                                            <summary className="cursor-pointer font-medium hover:text-foreground select-none">
+                                                Technical IDs
+                                            </summary>
+                                            <div className="mt-2 space-y-1 rounded-lg bg-muted/30 p-2.5 font-mono text-[11px]">
+                                                <div>Phone ID: <span className="text-foreground font-semibold">{ch.phone_number_id}</span></div>
+                                                <div>WABA ID: <span className="text-foreground font-semibold">{ch.waba_id}</span></div>
+                                            </div>
+                                        </details>
+
+                                        {/* Actions Per Active Channel */}
+                                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                                            <Button
+                                                asChild
+                                                size="sm"
+                                                variant="outline"
+                                                className="h-8 text-xs px-3 rounded-lg border-border/80 text-foreground hover:bg-muted"
+                                            >
+                                                <Link href={`/channels/${ch.id}`}>
+                                                    Test chat
+                                                </Link>
+                                            </Button>
+
                                             <Button
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
                                                 disabled={syncingChannelId === ch.id}
                                                 onClick={() => handleSyncActiveChannel(ch.id)}
-                                                className="h-8 text-xs px-2.5 rounded-lg border-border/80 gap-1.5 text-foreground hover:bg-muted cursor-pointer"
+                                                className="h-8 text-xs px-3 rounded-lg border-border/80 text-foreground hover:bg-muted cursor-pointer"
                                                 title="Sync quality rating, limits, and verified name from Meta"
                                             >
-                                                <RefreshCw className={`size-3 ${syncingChannelId === ch.id ? 'animate-spin text-primary' : 'text-muted-foreground'}`} />
                                                 <span>{syncingChannelId === ch.id ? 'Syncing...' : 'Sync from Meta'}</span>
-                                            </Button>
-
-                                            {/* Channel Details & Scan Test */}
-                                            <Button
-                                                asChild
-                                                size="sm"
-                                                variant="outline"
-                                                className="h-8 text-xs px-2.5 rounded-lg border-border/80 gap-1.5 text-foreground hover:bg-muted"
-                                            >
-                                                <Link href={`/channels/${ch.id}`}>
-                                                    <QrCode className="size-3 text-emerald-600" />
-                                                    <span>Details &amp; Test Chat</span>
-                                                </Link>
                                             </Button>
 
                                             {!ch.is_default && (
                                                 <Button
-                                                    variant="ghost"
+                                                    variant="outline"
                                                     size="sm"
                                                     onClick={() => {
                                                         router.post(`/channels/${ch.id}/set-default`, {}, { preserveScroll: true });
                                                     }}
-                                                    className="h-8 text-xs px-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+                                                    className="h-8 text-xs px-3 rounded-lg border-border/80 text-foreground hover:bg-muted"
                                                     title="Set as primary WhatsApp sender"
                                                 >
-                                                    Set Default
+                                                    Make default
                                                 </Button>
                                             )}
 
@@ -336,7 +332,7 @@ export default function WhatsAppConnect({
                                                 variant="ghost"
                                                 size="icon"
                                                 onClick={() => handleDelete(ch.id, ch.name)}
-                                                className="size-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                                className="size-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 ml-auto"
                                                 title="Disconnect channel"
                                             >
                                                 <Trash2 className="size-3.5" />
@@ -349,28 +345,26 @@ export default function WhatsAppConnect({
                     )}
                 </div>
 
-                {/* Webhook Configuration for Meta Developers Portal */}
+                {/* Webhook setup */}
                 <Card className="border-border/80 bg-card rounded-2xl shadow-2xs overflow-hidden mt-2">
                     <CardHeader className="py-3 px-4 border-b border-border/60 bg-muted/20">
-                        <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-2 text-foreground">
-                            <Radio className="size-3.5 text-primary" />
-                            Meta WhatsApp Webhook Configuration
-                        </CardTitle>
+                        <CardTitle className="text-sm font-bold text-foreground">Webhook setup</CardTitle>
                         <CardDescription className="text-xs">
-                            In Meta for Developers App &gt; WhatsApp &gt; Configuration, set this Webhook URL and Verify Token so incoming customer chats reach your workspace.
+                            Needed once so customer replies reach your inbox. Already done — showing for reference.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-3 p-4">
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1">
-                                <label className="text-xs font-semibold text-foreground">
-                                    Callback / Webhook URL
-                                </label>
-                                <div className="flex gap-1.5">
+                    <CardContent className="p-4">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="space-y-1.5">
+                                <div className="flex items-center gap-2">
+                                    <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500/15 text-[11px] font-bold text-emerald-600">1</span>
+                                    <label className="text-xs font-semibold text-foreground">Callback URL</label>
+                                </div>
+                                <div className="flex items-center gap-1.5">
                                     <input
                                         readOnly
                                         value={defaultWebhookUrl}
-                                        className="w-full rounded-lg border border-input bg-muted/40 px-2.5 py-1 text-xs text-foreground font-mono"
+                                        className="w-full rounded-lg border border-input bg-muted/40 px-2.5 py-1.5 text-[11px] text-foreground font-mono truncate"
                                     />
                                     <Button
                                         size="sm"
@@ -379,39 +373,31 @@ export default function WhatsAppConnect({
                                         className="h-8 shrink-0 text-xs px-2.5 rounded-lg border-border gap-1 hover:bg-muted cursor-pointer"
                                     >
                                         {copiedField === 'webhookUrl' ? <Check className="size-3.5 text-primary" /> : <Copy className="size-3.5" />}
-                                        Copy
                                     </Button>
                                 </div>
                             </div>
 
-                            <div className="space-y-1">
-                                <label className="text-xs font-semibold text-foreground">
-                                    Webhook Verify Token
-                                </label>
-                                <div className="flex gap-1.5">
-                                    <input
-                                        readOnly
-                                        value={defaultVerifyToken || 'Managed in Platform Settings'}
-                                        className="w-full rounded-lg border border-input bg-muted/40 px-2.5 py-1 text-xs text-foreground font-mono"
-                                    />
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => copyToClipboard(defaultVerifyToken, 'verifyToken')}
-                                        className="h-8 shrink-0 text-xs px-2.5 rounded-lg border-border gap-1 hover:bg-muted cursor-pointer"
-                                    >
-                                        {copiedField === 'verifyToken' ? <Check className="size-3.5 text-primary" /> : <Copy className="size-3.5" />}
-                                        Copy
-                                    </Button>
+                            <div className="space-y-1.5">
+                                <div className="flex items-center gap-2">
+                                    <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500/15 text-[11px] font-bold text-emerald-600">2</span>
+                                    <label className="text-xs font-semibold text-foreground">Verify token</label>
+                                </div>
+                                <input
+                                    readOnly
+                                    value={defaultVerifyToken || 'Managed in platform settings'}
+                                    className="w-full rounded-lg border border-input bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground font-mono"
+                                />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <div className="flex items-center gap-2">
+                                    <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500/15 text-[11px] font-bold text-emerald-600">3</span>
+                                    <label className="text-xs font-semibold text-foreground">Subscribe to these fields</label>
+                                </div>
+                                <div className="rounded-lg border border-input bg-muted/40 px-2.5 py-1.5 text-[11px] font-mono text-foreground truncate">
+                                    messages · message_template_status_update · phone_number_quality_update
                                 </div>
                             </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 rounded-xl bg-primary/5 border border-primary/20 p-2.5 text-xs text-muted-foreground">
-                            <ShieldCheck className="size-4 text-primary shrink-0" />
-                            <span>
-                                Subscribe to <strong>messages</strong>, <strong>message_template_status_update</strong>, and <strong>phone_number_quality_update</strong> in Meta Webhook fields.
-                            </span>
                         </div>
                     </CardContent>
                 </Card>

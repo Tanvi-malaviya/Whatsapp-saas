@@ -146,27 +146,12 @@ export default function AIAgent({ settings = {}, initialDocs = [], providerReady
                     </div>
                 )}
 
-                {/* Compact Action Toolbar */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/60 pb-3.5">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <Badge
-                            variant="outline"
-                            className="text-xs bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30"
-                        >
-                            PDF &amp; Document Knowledge Base
-                        </Badge>
-                        <Badge
-                            variant="outline"
-                            className={`text-[11px] ${
-                                hasSaved
-                                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'
-                                    : 'bg-muted text-muted-foreground border-border'
-                            }`}
-                        >
-                            {hasSaved ? `Saved in Database (${docs.length} docs)` : 'No Saved Data (Default Placeholders)'}
-                        </Badge>
-                        <p className="text-xs text-muted-foreground">
-                            Upload your product brochures, pricing PDFs, or company documents. Connect OpenAI, Claude, Gemini, or Groq using your own API key.
+                {/* Page Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
+                    <div className="space-y-1">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">AI agent</h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground">
+                            Answers customers 24×7 in Gujarati, Hindi or English, using your own brochures and price lists.
                         </p>
                     </div>
 

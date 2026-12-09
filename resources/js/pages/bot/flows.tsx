@@ -640,14 +640,12 @@ export default function BotFlows({ flows = [] }: Props) {
                     </div>
                 )}
 
-                {/* Compact Action Toolbar */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/60 pb-3.5">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <Badge variant="outline" className="text-xs bg-[#47b672]/10 text-[#28804c] dark:text-[#52c480] border-[#47b672]/30">
-                            Interactive Selection Menus
-                        </Badge>
-                        <p className="text-xs text-muted-foreground">
-                            Create predefined selection menus (1, 2, 3...) so customers can pick an option and receive instant automated answers.
+                {/* Page Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
+                    <div className="space-y-1">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Bot flows</h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground">
+                            Numbered menus (1, 2, 3…) that answer customers instantly, day and night.
                         </p>
                     </div>
 
@@ -675,49 +673,36 @@ export default function BotFlows({ flows = [] }: Props) {
                         <Button
                             size="sm"
                             onClick={openCreateModal}
-                            className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs gap-1.5 shadow-sm font-semibold h-9 px-3.5"
+                            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 shadow-sm font-semibold h-9 px-4 rounded-lg"
                         >
                             <Plus className="size-3.5" />
-                            Create New Flow
+                            Create flow
                         </Button>
                     </div>
                 </div>
 
                 {/* 3-Step Quick Help Guide */}
-                <div className="rounded-xl border border-[#47b672]/20 bg-[#47b672]/5 p-3.5 sm:p-4 text-xs">
-                    <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2 font-semibold text-foreground">
-                            <Sparkles className="size-4 text-[#47b672]" />
-                            <span>How WhatsApp Bot Flows Work in 3 Easy Steps</span>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => setShowHowItWorksModal(true)}
-                            className="text-[11px] text-[#28804c] dark:text-[#52c480] font-semibold hover:underline"
-                        >
-                            Detailed Walkthrough &rarr;
-                        </button>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-muted-foreground">
-                        <div className="flex items-start gap-2 bg-background/70 p-2.5 rounded-lg border border-border/50">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#47b672]/20 text-[#28804c] dark:text-[#52c480] font-bold text-[11px]">1</span>
+                <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-2xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="flex items-start gap-3">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold text-xs">1</span>
                             <div>
-                                <strong className="text-foreground block text-[11px]">Trigger Keyword</strong>
-                                Customer types keywords like <em>hi, menu, price, order</em>.
+                                <p className="text-xs font-bold text-foreground">Customer types a word</p>
+                                <p className="text-[11px] text-muted-foreground mt-0.5">For example &quot;hi&quot;, &quot;menu&quot;, &quot;price&quot; or &quot;order&quot;.</p>
                             </div>
                         </div>
-                        <div className="flex items-start gap-2 bg-background/70 p-2.5 rounded-lg border border-border/50">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blue-500/20 text-blue-600 dark:text-blue-400 font-bold text-[11px]">2</span>
+                        <div className="flex items-start gap-3">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold text-xs">2</span>
                             <div>
-                                <strong className="text-foreground block text-[11px]">Welcome Greeting &amp; Menu</strong>
-                                Bot automatically sends your welcome greeting with 1, 2, 3 options.
+                                <p className="text-xs font-bold text-foreground">Bot sends a menu</p>
+                                <p className="text-[11px] text-muted-foreground mt-0.5">Your greeting with numbered options 1, 2, 3.</p>
                             </div>
                         </div>
-                        <div className="flex items-start gap-2 bg-background/70 p-2.5 rounded-lg border border-border/50">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-purple-500/20 text-purple-600 dark:text-purple-400 font-bold text-[11px]">3</span>
+                        <div className="flex items-start gap-3">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold text-xs">3</span>
                             <div>
-                                <strong className="text-foreground block text-[11px]">Instant Answer or Agent</strong>
-                                Customer replies with an option number to get instant answers or transfer to staff.
+                                <p className="text-xs font-bold text-foreground">Instant answer or a human</p>
+                                <p className="text-[11px] text-muted-foreground mt-0.5">They reply with a number and get an answer — or your team.</p>
                             </div>
                         </div>
                     </div>
@@ -726,11 +711,10 @@ export default function BotFlows({ flows = [] }: Props) {
                 {/* 1-Click Starter Template Library */}
                 <div className="space-y-2">
                     <div className="flex items-center justify-between px-0.5">
-                        <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                            <Sparkles className="size-3.5 text-amber-500" />
-                            1-Click Starter Templates (Pick one to start immediately)
+                        <span className="text-sm font-bold text-foreground">
+                            Start from a ready flow
                         </span>
-                        <span className="text-[11px] text-muted-foreground">Pre-configured with industry-proven flows</span>
+                        <span className="text-xs text-muted-foreground">One click — then edit the words</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                         {STARTER_TEMPLATES.map((tmpl) => (

@@ -24,6 +24,7 @@ import {
     Settings,
     Code2,
     HelpCircle,
+    Search,
     type LucideIcon,
 } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
@@ -39,7 +40,8 @@ import { UserMenuContent } from '@/components/user-menu-content';
 import { useInitials } from '@/hooks/use-initials';
 import { useAppearance } from '@/hooks/use-appearance';
 import type { BreadcrumbItem as BreadcrumbItemType, User } from '@/types';
-import { usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { router, usePage } from '@inertiajs/react';
 
 interface PageHeaderMeta {
     title: string;
@@ -119,6 +121,13 @@ export function AppSidebarHeader({
     };
     const getInitials = useInitials();
     const { resolvedAppearance, updateAppearance } = useAppearance();
+    const initialSearch = new URLSearchParams(url.split('?')[1] || '').get('search') || '';
+    const [globalSearch, setGlobalSearch] = useState(initialSearch);
+
+    useEffect(() => {
+        const currentParam = new URLSearchParams(url.split('?')[1] || '').get('search') || '';
+        setGlobalSearch(currentParam);
+    }, [url]);
     const pageMeta = resolvePageHeaderMeta(url);
     const PageIcon = pageMeta?.icon;
 
@@ -130,21 +139,55 @@ export function AppSidebarHeader({
         <header className="flex h-14 sm:h-16 shrink-0 items-center justify-between gap-1.5 sm:gap-3 border-b border-sidebar-border/60 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 px-2.5 sm:px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-5 sticky top-0 z-20 min-w-0">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
                 <SidebarTrigger className="-ml-1 shrink-0" />
-                <div className="h-4 w-px bg-border/70 shrink-0 hidden sm:block" />
-                {breadcrumbs.length > 1 || !pageMeta ? (
-                    <Breadcrumbs breadcrumbs={breadcrumbs} />
-                ) : (
-                    <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-                        {PageIcon && (
-                            <div className="hidden sm:flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/70 border border-border/60">
-                                <PageIcon className={`size-4 ${pageMeta.iconClass ?? 'text-primary'}`} />
-                            </div>
+                {/* Global Searchbar (hidden on /inbox) */}
+                {!url.startsWith('/inbox') && (
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            const q = globalSearch.trim();
+                            if (q) {
+                                const currentPath = url.split('?')[0] || '/contacts';
+                                router.get(currentPath, { search: q }, { preserveState: true, replace: true });
+                            }
+                        }}
+                        className="flex items-center relative flex-1 max-w-xl"
+                    >
+                        <Search className="absolute left-3.5 size-4 text-muted-foreground pointer-events-none" />
+                        <input
+                            type="text"
+                            value={globalSearch}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setGlobalSearch(val);
+                                const q = val.trim();
+                                const currentPath = url.split('?')[0] || '/contacts';
+                                if (q) {
+                                    router.get(currentPath, { search: q }, { preserveState: true, replace: true });
+                                } else {
+                                    router.get(currentPath, {}, { preserveState: true, replace: true });
+                                }
+                            }}
+                            placeholder="Search contacts, chats, templates..."
+                            className="w-full rounded-xl border border-border/80 bg-muted/40 pl-10 pr-16 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                        />
+                        {globalSearch && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setGlobalSearch('');
+                                    const currentPath = url.split('?')[0] || '/contacts';
+                                    router.get(currentPath, {}, { preserveState: true, replace: true });
+                                }}
+                                className="absolute right-10 text-muted-foreground hover:text-foreground text-xs px-1"
+                                aria-label="Clear search"
+                            >
+                                ✕
+                            </button>
                         )}
-                        <h1 className="text-sm sm:text-base font-bold tracking-tight text-foreground truncate min-w-0">
-                            <span className="hidden sm:inline">{pageMeta.title}</span>
-                            <span className="sm:hidden">{pageMeta.shortTitle || pageMeta.title}</span>
-                        </h1>
-                    </div>
+                        <kbd className="hidden lg:inline-flex items-center gap-0.5 absolute right-3 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            ⌘K
+                        </kbd>
+                    </form>
                 )}
             </div>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">

@@ -130,6 +130,61 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
     const [directHeaderFile, setDirectHeaderFile] = useState<File | null>(null);
     const [newHeaderFile, setNewHeaderFile] = useState<File | null>(null);
     const [consentConfirmed, setConsentConfirmed] = useState(false);
+    const dummyThreads: ChatThread[] = [
+        {
+            id: 'demo-1',
+            contactName: 'Valued Customer',
+            phone: '+91 95586 82211',
+            channel: 'WhatsApp',
+            lastMessage: 'Hi! Welcome to Round Dot Media...',
+            time: '2h ago',
+            unread: 1,
+            windowRemaining: '21h 48m',
+            stage: 'New',
+            label: 'Prospect',
+            dealValue: 215000,
+            status: 'open',
+            messages: [
+                {
+                    id: 'm1',
+                    sender: 'agent',
+                    text: 'We create founder-based video content for business owners in Ahmedabad. In the last 3 years, we\'ve made 2,500+ videos for 100+ businesses.\n\n12 months: ₹2,15,000 · Trial: first month at ₹25,000',
+                    time: '10:07 AM',
+                    status: 'read',
+                },
+                {
+                    id: 'm2',
+                    sender: 'contact',
+                    text: 'Hi! Welcome to Round Dot Media. How can we help you today?',
+                    time: '10:08 AM',
+                    status: 'received',
+                },
+            ],
+        } as any,
+        {
+            id: 'demo-2',
+            contactName: '+91 77779 47881',
+            phone: '+91 77779 47881',
+            channel: 'WhatsApp',
+            lastMessage: 'Could you share the travel date for your trip?',
+            time: '18h ago',
+            unread: 1,
+            windowRemaining: '5h 23m',
+            stage: 'Qualified',
+            label: 'Prospect',
+            dealValue: 45000,
+            status: 'open',
+            messages: [
+                {
+                    id: 'm3',
+                    sender: 'contact',
+                    text: 'Could you share the travel date for your trip?',
+                    time: 'Yesterday',
+                    status: 'received',
+                },
+            ],
+        } as any,
+    ];
     const [threads, setThreads] = useState<ChatThread[]>(initialThreads);
 
     const initialMsgMap: Record<string, ChatMessage[]> = {};
@@ -309,7 +364,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                 });
                 const data = await res.json();
                 if (data.success && Array.isArray(data.threads)) {
-                    setThreads(data.threads);
+                    setThreads(data.threads || []);
 
                     setSelectedThread((prev) => {
                         // If user has not selected a thread (e.g. viewing thread list on mobile), DO NOT force-open any chat!
@@ -1047,20 +1102,20 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                     <div className="p-3.5 border-b border-border/80 space-y-2.5 bg-card">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <h2 className="text-sm font-bold text-foreground">Inbox</h2>
-                                <Badge className="bg-[#47b672]/15 text-[#28804c] dark:text-[#52c480] text-[11px] font-semibold border-0 px-2 py-0.5">
+                                <h2 className="text-base font-bold text-foreground">Chats</h2>
+                                <span className="text-sm font-semibold text-muted-foreground">
                                     {filteredThreads.length}
-                                </Badge>
+                                </span>
                             </div>
                             <div className="flex items-center gap-1.5">
                                 <Button
                                     size="sm"
                                     onClick={() => setShowNewChatDialog(true)}
-                                    className="bg-[#47b672] text-white hover:bg-[#349c5e] text-xs font-semibold h-7 px-2.5 gap-1 rounded-full shadow-2xs"
+                                    className="bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold h-7.5 px-3 gap-1 rounded-lg shadow-2xs"
                                     title="Start a new WhatsApp conversation with any phone number"
                                 >
                                     <Plus className="size-3.5" />
-                                    <span>New Chat</span>
+                                    <span>New chat</span>
                                 </Button>
                             </div>
                         </div>
@@ -1071,8 +1126,8 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search customer, phone, or message..."
-                                className="w-full rounded-lg border border-input bg-background pl-9 pr-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#47b672]"
+                                placeholder="Search name, phone or message"
+                                className="w-full rounded-lg border border-input bg-muted/40 pl-9 pr-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-600"
                             />
                         </div>
 
@@ -1965,11 +2020,34 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                     <Button
                                         type="submit"
                                         size="sm"
-                                        className="bg-[#47b672] text-white hover:bg-[#349c5e] text-xs font-semibold gap-1 px-2.5 sm:px-4 shrink-0 shadow-sm"
+                                        className="bg-emerald-700 text-white hover:bg-emerald-800 text-xs font-semibold gap-1 px-3 sm:px-4 shrink-0 shadow-sm rounded-lg"
                                     >
                                         <Send className="size-3.5" />
                                         <span className="hidden sm:inline">Send</span>
                                     </Button>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setReplyText('Here is our price list and package details: ')}
+                                        className="rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted transition-colors"
+                                    >
+                                        Share price list
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setReplyText('Would you like to book a quick call? Let us know your preferred time.')}
+                                        className="rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted transition-colors"
+                                    >
+                                        Book a call
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setReplyText('Hi! Thanks for reaching out. How can we help you today?')}
+                                        className="rounded-lg border border-purple-200 dark:border-purple-800/50 bg-purple-50 dark:bg-purple-950/30 px-2.5 py-1 text-[11px] font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors"
+                                    >
+                                        ✦ Draft reply with AI
+                                    </button>
                                 </div>
                             </form>
                         </div>
@@ -2013,6 +2091,83 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                         </div>
                     )}
                 </div>
+
+                {/* Right CRM Context Panel */}
+                {selectedThread && (
+                    <div className="hidden lg:flex w-64 xl:w-72 shrink-0 flex-col border-l border-border/80 bg-card p-4 space-y-5 overflow-y-auto">
+                        {/* LEAD STAGE */}
+                        <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Lead stage</p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                                {['New', 'Qualified', 'Proposal sent', 'Deal won'].map((stage) => {
+                                    const currentStage = (selectedThread as any).stage || 'New';
+                                    const isActive = currentStage.toLowerCase() === stage.toLowerCase();
+                                    return (
+                                        <button
+                                            key={stage}
+                                            type="button"
+                                            className={`rounded-lg border px-2.5 py-2 text-xs font-semibold text-center transition-colors ${
+                                                isActive
+                                                    ? 'bg-emerald-700 text-white border-emerald-700'
+                                                    : 'bg-background text-foreground border-border hover:bg-muted'
+                                            }`}
+                                        >
+                                            {stage === 'New' ? 'New lead' : stage}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* DEAL VALUE */}
+                        <div className="space-y-1">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Deal value</p>
+                            <p className="text-2xl font-extrabold tracking-tight text-foreground">
+                                {(selectedThread as any).dealValue ? `₹${Number((selectedThread as any).dealValue).toLocaleString('en-IN')}` : '₹0'}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">Pipeline deal value</p>
+                        </div>
+
+                        {/* TAGS */}
+                        <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Tags</p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {((selectedThread as any).tags?.length
+                                    ? (selectedThread as any).tags
+                                    : [(selectedThread as any).label || 'Prospect']
+                                ).map((tag: string) => (
+                                    <span
+                                        key={tag}
+                                        className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400"
+                                    >
+                                        {tag}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* CONTACT */}
+                        <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Contact</p>
+                            <div className="space-y-2 text-xs">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Phone</span>
+                                    <span className="font-semibold text-foreground">{selectedThread.phone}</span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Channel</span>
+                                    <span className="font-semibold text-foreground">{(selectedThread as any).channel || 'WhatsApp'}</span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Status</span>
+                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 capitalize">
+                                        {selectedThread.status || 'open'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Start New Conversation Modal */}

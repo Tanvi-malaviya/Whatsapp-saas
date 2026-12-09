@@ -1,5 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
-import { CheckCircle2, CreditCard, ExternalLink } from 'lucide-react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { CheckCircle2, Clock } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { BillingNotice } from '@/components/billing/billing-notice';
@@ -50,6 +50,7 @@ export default function Subscription({
     profile,
     checkoutReady,
 }: Props) {
+    const { currentOrg } = usePage<{ currentOrg?: { wallet_balance?: number } }>().props;
     const { busy, notice, checkout } = useCheckout();
     const [details, setDetails] = useState({
         billing_email: profile.billing_email ?? '',
@@ -88,24 +89,16 @@ export default function Subscription({
 
     return (
         <>
-            <Head title="Subscription" />
-            <div className="w-full min-w-0 max-w-5xl mx-auto space-y-3 p-3 sm:p-4 [overflow-wrap:anywhere]">
-                <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-bold tracking-wider text-primary uppercase bg-primary/10 px-2 py-0.5 rounded-full">
-                            Your business plan
-                        </span>
-                        <p className="text-xs text-muted-foreground hidden sm:inline">
-                            Manage your plan, renewal, billing details, and subscription invoices.
-                        </p>
-                    </div>
-                    <Link
-                        href="/wallet"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                    >
-                        Open Wallet
-                        <ExternalLink className="size-3" />
-                    </Link>
+            <Head title="Plan & billing" />
+            <div className="w-full min-w-0 max-w-6xl mx-auto space-y-5 p-4 sm:p-6 [overflow-wrap:anywhere]">
+                {/* Page Header */}
+                <div>
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                        Plan &amp; billing
+                    </h1>
+                    <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                        Your plan, usage, wallet credits and invoices in one place.
+                    </p>
                 </div>
 
                 <BillingNotice notice={notice} />
@@ -119,142 +112,183 @@ export default function Subscription({
                     />
                 )}
 
-                <Card className="min-w-0 overflow-hidden border-primary/20 shadow-2xs">
-                    <CardHeader className="bg-primary/5 p-3.5 pb-2.5">
-                        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                            <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <CreditCard className="size-4 text-primary" />
-                                    <CardTitle className="text-base font-bold">
-                                        {plans[currentPlan]?.name ?? currentPlan}
-                                    </CardTitle>
-                                    <Badge
-                                        variant="outline"
-                                        className="capitalize text-[10px] h-4.5 px-1.5"
-                                    >
-                                        {subscriptionStatus}
-                                    </Badge>
-                                </div>
-                                <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-                                    <span>
+                {/* Amber Renewal Banner */}
+                {(isExpiringSoon || isExpired) && (
+                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/90 dark:bg-amber-950/20 dark:border-amber-800/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                            <Clock className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <span>
+                                {subscriptionExpiresAt && daysUntilExpiry !== null && daysUntilExpiry > 0
+                                    ? `Your plan ends on ${new Date(subscriptionExpiresAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })} — ${daysUntilExpiry} days left. Renew now so broadcasts and bots keep running.`
+                                    : 'Your plan has expired or is due for renewal. Renew now so broadcasts and bots keep running.'}
+                            </span>
+                        </div>
+                        <Button
+                            disabled={busy || !checkoutReady || price == null}
+                            onClick={() => void checkout({ plan: 'annual' })}
+                            size="sm"
+                            className="h-9 px-4 text-xs font-semibold bg-[#0d9466] hover:bg-[#0a7a54] text-white rounded-lg shrink-0 cursor-pointer"
+                        >
+                            {busy ? 'Processing…' : 'Renew annual plan'}
+                        </Button>
+                    </div>
+                )}
+
+                {/* Main 2-Column Row: Plan Card (8 cols) + Dark Wallet Card (4 cols) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                    {/* Plan Card */}
+                    <div className="lg:col-span-8 rounded-xl border border-border/80 bg-card p-5 flex flex-col justify-between gap-5 shadow-2xs">
+                        <div className="space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                <div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">
+                                            {plans[currentPlan]?.name ?? currentPlan}
+                                        </h2>
+                                        <span className="inline-flex items-center rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 text-[11px] font-semibold capitalize">
+                                            {subscriptionStatus}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-1">
                                         {subscriptionExpiresAt
-                                            ? `Expires ${new Date(subscriptionExpiresAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}`
+                                            ? `Renews ${new Date(subscriptionExpiresAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' })}`
                                             : 'No subscription expiry date'}
-                                    </span>
-                                    {daysUntilExpiry !== null && (
-                                        <>
-                                            <span>•</span>
-                                            <span className={daysUntilExpiry <= 0 ? 'text-destructive font-semibold' : ''}>
-                                                {daysUntilExpiry > 0
-                                                    ? `${daysUntilExpiry} days remaining`
-                                                    : daysUntilExpiry === 0
-                                                      ? 'Expires today'
-                                                      : `Expired ${Math.abs(daysUntilExpiry)} days ago`}
-                                            </span>
-                                        </>
-                                    )}
+                                    </p>
+                                </div>
+
+                                <div className="sm:text-right">
+                                    <div className="flex items-baseline gap-1 sm:justify-end">
+                                        <span className="text-2xl font-bold tabular-nums text-foreground">
+                                            {price != null ? money(price) : 'Contact sales'}
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">
+                                            / {validity === 365 ? 'year' : `${validity} days`}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
-                            <div className="sm:text-right">
-                                <div className="flex items-baseline gap-1 sm:justify-end">
-                                    <span className="text-xl font-bold tabular-nums">
-                                        {price != null ? money(price) : 'Contact sales'}
-                                    </span>
-                                    <span className="text-[11px] text-muted-foreground">/ {validity} days</span>
-                                </div>
+
+                            <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3 pt-1">
+                                {annual?.features?.map((feature) => (
+                                    <div
+                                        key={feature}
+                                        className="flex items-start gap-2 text-xs text-muted-foreground"
+                                    >
+                                        <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600 mt-0.5" />
+                                        <span>{feature}</span>
+                                    </div>
+                                ))}
                             </div>
                         </div>
-                    </CardHeader>
-                    <CardContent className="p-3.5 pt-2.5 space-y-2.5">
-                        <div className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
-                            {annual?.features?.map((feature) => (
-                                <div
-                                    key={feature}
-                                    className="flex items-center gap-1.5 text-xs text-muted-foreground"
-                                >
-                                    <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600" />
-                                    <span className="truncate">{feature}</span>
-                                </div>
-                            ))}
-                        </div>
-                        <div className="flex flex-col items-start justify-between gap-2 border-t border-border/60 pt-2 sm:flex-row sm:items-center">
-                            <p className="text-[11px] text-muted-foreground">
-                                Messaging credits are managed separately in your{' '}
-                                <Link
-                                    href="/wallet"
-                                    className="font-medium text-primary underline underline-offset-4"
-                                >
-                                    wallet
-                                </Link>
-                                .
-                            </p>
-                            {isActiveWithLongValidity ? (
-                                <div className="flex items-center gap-2">
-                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                                        <CheckCircle2 className="size-3.5" />
-                                        Plan Active ({daysUntilExpiry} days remaining)
-                                    </span>
-                                </div>
-                            ) : (
+
+                        {!isExpiringSoon && !isExpired && !isActiveWithLongValidity && (
+                            <div className="flex justify-end pt-3 border-t border-border/50">
                                 <Button
                                     disabled={busy || !checkoutReady || price == null}
                                     onClick={() => void checkout({ plan: 'annual' })}
                                     size="sm"
-                                    className="h-7 text-xs font-semibold px-3 w-full shrink-0 sm:w-auto bg-emerald-700 hover:bg-emerald-800 text-white"
+                                    className="h-9 px-4 text-xs font-semibold bg-[#0d9466] hover:bg-[#0a7a54] text-white rounded-lg cursor-pointer"
                                 >
-                                    {busy
-                                        ? 'Processing…'
-                                        : isExpiringSoon || isExpired
-                                          ? 'Renew annual plan'
-                                          : 'Activate annual plan'}
+                                    {busy ? 'Processing…' : 'Activate annual plan'}
                                 </Button>
-                            )}
-                        </div>
-                    </CardContent>
-                </Card>
+                            </div>
+                        )}
+                    </div>
 
-                {/* Sleek, 1-Row Compact Metrics Strip */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {/* Dark Wallet Balance Card */}
+                    <div className="lg:col-span-4 rounded-xl bg-[#0f172a] text-white p-5 flex flex-col justify-between gap-4 shadow-sm">
+                        <div>
+                            <p className="text-xs font-medium text-slate-400">Wallet balance</p>
+                            <p className="text-3xl font-bold tabular-nums text-amber-400 mt-1">
+                                ₹{Number(currentOrg?.wallet_balance ?? 0).toFixed(2)}
+                            </p>
+                            <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+                                Pays for each WhatsApp message you send. Kept separate from your plan.
+                            </p>
+                        </div>
+
+                        <div className="space-y-3">
+                            <div className="flex flex-wrap gap-2">
+                                {[500, 1000, 2500].map((amt) => (
+                                    <Link
+                                        key={amt}
+                                        href={`/wallet?amount=${amt}`}
+                                        className="inline-flex items-center rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700/80 px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors"
+                                    >
+                                        + ₹{amt.toLocaleString('en-IN')}
+                                    </Link>
+                                ))}
+                            </div>
+
+                            <Link
+                                href="/wallet"
+                                className="flex items-center justify-center w-full h-9 rounded-lg bg-[#0d9466] hover:bg-[#0a7a54] text-white text-xs font-semibold transition-colors shadow-xs"
+                            >
+                                Add credits
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+
+                {/* 3-Column Usage Metrics Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     {[
                         {
                             title: 'Messages this month',
                             value: usage.messages ?? 0,
+                            percent: Math.min(100, Math.max(4, ((usage.messages ?? 0) / 1000) * 100)),
                         },
                         {
                             title: 'Connected numbers',
-                            value: `${usage.channels ?? 0} / ${limits.channels > 0 ? limits.channels : 'Unlimited'}`,
+                            value: `${usage.channels ?? 0} of ${limits.channels > 0 ? limits.channels : 'Unlimited'}`,
+                            percent:
+                                limits.channels > 0
+                                    ? Math.min(100, Math.max(4, ((usage.channels ?? 0) / limits.channels) * 100))
+                                    : 25,
                         },
-                        { title: 'Team members', value: usage.seats ?? 0 },
+                        {
+                            title: 'Team members',
+                            value: usage.seats ?? 0,
+                            percent: Math.min(100, Math.max(8, ((usage.seats ?? 0) / 10) * 100)),
+                        },
                     ].map((item) => (
                         <div
                             key={item.title}
-                            className="flex items-center justify-between rounded-lg border border-border/70 bg-card px-3.5 py-2 shadow-2xs"
+                            className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs"
                         >
-                            <span className="text-xs font-medium text-muted-foreground">
-                                {item.title}
-                            </span>
-                            <span className="text-base font-bold tabular-nums text-foreground">
-                                {item.value}
-                            </span>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium text-muted-foreground">
+                                    {item.title}
+                                </span>
+                                <span className="text-sm font-bold tabular-nums text-foreground">
+                                    {item.value}
+                                </span>
+                            </div>
+                            <div className="h-1 w-full rounded-full bg-muted overflow-hidden mt-3">
+                                <div
+                                    className="h-full rounded-full bg-[#0d9466]"
+                                    style={{ width: `${item.percent}%` }}
+                                />
+                            </div>
                         </div>
                     ))}
                 </div>
 
-                {/* Billing Profile & Invoices Grid */}
-                <div className="grid min-w-0 items-start gap-3 md:grid-cols-2">
-                    <Card className="min-w-0 shadow-2xs">
-                        <CardHeader className="p-3.5 pb-1">
-                            <CardTitle className="text-sm font-semibold">Billing profile</CardTitle>
-                            <CardDescription className="text-[11px]">
-                                These details are used for your business billing records.
+                {/* Bottom 2-Column Grid: Billing Details & Invoices */}
+                <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+                    <Card className="min-w-0 rounded-xl border-border/80 shadow-2xs">
+                        <CardHeader className="p-5 pb-2">
+                            <CardTitle className="text-sm font-bold">Billing details</CardTitle>
+                            <CardDescription className="text-xs">
+                                Printed on your GST invoices.
                             </CardDescription>
                         </CardHeader>
-                        <CardContent className="p-3.5 pt-1">
-                            <form onSubmit={saveProfile} className="space-y-2.5">
+                        <CardContent className="p-5 pt-2">
+                            <form onSubmit={saveProfile} className="space-y-3.5">
                                 <BillingNotice notice={profileNotice} />
-                                <div className="grid min-w-0 gap-2.5 md:grid-cols-2">
-                                    <div className="min-w-0 space-y-1">
-                                        <Label htmlFor="billing-email" className="text-xs">
+                                <div className="grid min-w-0 gap-3 md:grid-cols-2">
+                                    <div className="min-w-0 space-y-1.5">
+                                        <Label htmlFor="billing-email" className="text-xs font-semibold">
                                             Billing email
                                         </Label>
                                         <Input
@@ -270,11 +304,12 @@ export default function Subscription({
                                                     billing_email: event.target.value,
                                                 })
                                             }
-                                            className="h-7 text-xs"
+                                            placeholder="accounts@yourbusiness.com"
+                                            className="h-9 text-xs rounded-lg"
                                         />
                                     </div>
-                                    <div className="min-w-0 space-y-1">
-                                        <Label htmlFor="gstin" className="text-xs">
+                                    <div className="min-w-0 space-y-1.5">
+                                        <Label htmlFor="gstin" className="text-xs font-semibold">
                                             GSTIN (optional)
                                         </Label>
                                         <Input
@@ -288,17 +323,16 @@ export default function Subscription({
                                                 })
                                             }
                                             placeholder="24AAAAA0000A1Z5"
-                                            className="h-7 font-mono text-xs uppercase"
+                                            className="h-9 font-mono text-xs uppercase rounded-lg"
                                         />
                                     </div>
-                                    <div className="space-y-1 md:col-span-2">
-                                        <Label htmlFor="billing-address" className="text-xs">
+                                    <div className="space-y-1.5 md:col-span-2">
+                                        <Label htmlFor="billing-address" className="text-xs font-semibold">
                                             Billing address
                                         </Label>
-                                        <textarea
+                                        <Input
                                             id="billing-address"
                                             autoComplete="street-address"
-                                            rows={2}
                                             maxLength={1000}
                                             value={details.address}
                                             onChange={(event) =>
@@ -307,8 +341,8 @@ export default function Subscription({
                                                     address: event.target.value,
                                                 })
                                             }
-                                            placeholder="Address, city, state, and postal code"
-                                            className="w-full min-w-0 rounded-md border border-input bg-background p-1.5 text-xs focus-visible:outline-2 focus-visible:outline-ring"
+                                            placeholder="Address, city, state, PIN code"
+                                            className="h-9 text-xs rounded-lg"
                                         />
                                     </div>
                                 </div>
@@ -316,9 +350,9 @@ export default function Subscription({
                                     type="submit"
                                     disabled={saving}
                                     size="sm"
-                                    className="h-7 text-xs px-3 w-full sm:w-auto"
+                                    className="h-9 text-xs px-4 font-semibold bg-[#0d9466] hover:bg-[#0a7a54] text-white rounded-lg cursor-pointer"
                                 >
-                                    {saving ? 'Saving…' : 'Save billing profile'}
+                                    {saving ? 'Saving…' : 'Save details'}
                                 </Button>
                             </form>
                         </CardContent>
@@ -326,7 +360,7 @@ export default function Subscription({
 
                     <InvoiceList
                         invoices={invoices}
-                        title="Subscription invoices"
+                        title="Invoices"
                     />
                 </div>
             </div>

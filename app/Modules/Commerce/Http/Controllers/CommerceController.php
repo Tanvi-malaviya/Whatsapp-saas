@@ -422,6 +422,57 @@ class CommerceController extends Controller
         ]);
     }
 
+    public function importCsv(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt|max:5120',
+        ]);
+
+        $orgId = $this->resolveTenantId($request);
+        $file = $request->file('file');
+        $handle = fopen($file->getRealPath(), 'r');
+        if (! $handle) {
+            return back()->withErrors(['file' => 'Could not read CSV file.']);
+        }
+
+        $header = fgetcsv($handle);
+        if (! $header) {
+            fclose($handle);
+            return back()->withErrors(['file' => 'CSV file is empty.']);
+        }
+
+        $cols = array_map(fn ($h) => strtolower(trim((string) $h)), $header);
+        $imported = 0;
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if (count($row) !== count($cols)) {
+                continue;
+            }
+            $data = array_combine($cols, $row);
+            $name = trim((string) ($data['name'] ?? $data['title'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+
+            $priceRaw = preg_replace('/[^0-9.]/', '', (string) ($data['price'] ?? '0'));
+            \App\Modules\Commerce\Models\Product::create([
+                'organization_id' => $orgId,
+                'name' => $name,
+                'price' => is_numeric($priceRaw) ? (float) $priceRaw : 0,
+                'category' => trim((string) ($data['category'] ?? 'General')) ?: 'General',
+                'sku' => trim((string) ($data['sku'] ?? $data['id'] ?? '')) ?: ('SKU-' . strtoupper(substr(uniqid(), -6))),
+                'description' => trim((string) ($data['description'] ?? '')),
+                'image_url' => trim((string) ($data['image_url'] ?? $data['image_link'] ?? '')) ?: null,
+                'in_stock' => true,
+            ]);
+            $imported++;
+        }
+
+        fclose($handle);
+
+        return back()->with('success', "Imported {$imported} products from CSV.");
+    }
+
     public function exportMetaCsv(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
     {
         $orgId = $this->resolveTenantId($request);
