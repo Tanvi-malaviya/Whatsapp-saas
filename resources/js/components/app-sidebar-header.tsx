@@ -140,7 +140,11 @@ export function AppSidebarHeader({
             <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
                 <SidebarTrigger className="-ml-1 shrink-0" />
                 {/* Global Searchbar (hidden on /inbox) */}
-                {!url.startsWith('/inbox') && (
+                {url.startsWith('/inbox') ? (
+                    <h1 className="text-sm sm:text-base font-bold text-foreground truncate">
+                        Shared inbox
+                    </h1>
+                ) : (
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();

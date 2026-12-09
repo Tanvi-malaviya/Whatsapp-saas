@@ -115,6 +115,22 @@ class SendCampaignRecipient implements ShouldQueue
             });
         } catch (\Throwable $e) {
             DB::table('campaign_recipients')->where('id', $r->id)->update(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 2000), 'updated_at' => now()]);
+            try {
+                $perMsgCost = ($campaign->recipients_count ?? 0) > 0
+                    ? (int) floor(($campaign->cost_paise ?? 0) / $campaign->recipients_count)
+                    : 0;
+                if ($perMsgCost > 0) {
+                    app(\App\Services\WalletService::class)->credit(
+                        org: $org,
+                        amountPaise: $perMsgCost,
+                        description: "Refund for failed message to {$r->phone} (Campaign: {$campaign->name})",
+                        referenceId: $campaign->id,
+                        metadata: ['campaign_id' => $campaign->id, 'recipient_id' => $r->id, 'reason' => 'send_failed'],
+                    );
+                }
+            } catch (\Throwable $refundErr) {
+                \Illuminate\Support\Facades\Log::warning('Failed to refund wallet for failed campaign recipient '.$r->id.': '.$refundErr->getMessage());
+            }
         } finally {
             $counts = DB::table('campaign_recipients')->where('campaign_id', $campaign->id)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
             $sent = ($counts['sent'] ?? 0) + ($counts['delivered'] ?? 0) + ($counts['read'] ?? 0);

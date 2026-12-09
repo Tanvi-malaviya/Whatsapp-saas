@@ -181,14 +181,22 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
                                 className="w-72 shrink-0 rounded-xl border border-border bg-card shadow-2xs flex flex-col max-h-[calc(100vh-210px)]"
                             >
                                 {/* Column Header */}
-                                <div className={`p-3 border-b border-border/80 rounded-t-xl ${col.color}`}>
+                                <div className="px-3.5 pt-3 pb-2">
                                     <div className="flex items-center justify-between">
-                                        <h3 className="font-bold text-xs text-foreground truncate">
-                                            {col.label}
-                                        </h3>
-                                        <Badge variant="outline" className="text-[10px] bg-background/80 font-bold px-2 py-0.5">
-                                            {colLeads.length} {colLeads.length === 1 ? 'lead' : 'leads'}
-                                        </Badge>
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <span className={`size-2 rounded-full shrink-0 ${
+                                                col.id === 'new' ? 'bg-blue-500' :
+                                                col.id === 'qualified' ? 'bg-purple-500' :
+                                                col.id === 'proposal' ? 'bg-amber-500' :
+                                                'bg-emerald-500'
+                                            }`} />
+                                            <h3 className="font-bold text-xs text-foreground truncate">
+                                                {col.label}
+                                            </h3>
+                                        </div>
+                                        <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-background border border-border/70 text-[11px] font-bold text-foreground">
+                                            {colLeads.length}
+                                        </span>
                                     </div>
                                 </div>
 
@@ -238,8 +246,8 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
                                     ))}
 
                                     {colLeads.length === 0 && (
-                                        <div className="py-8 text-center text-xs text-muted-foreground">
-                                            No leads in this stage
+                                        <div className="rounded-lg border border-dashed border-border/80 py-6 text-center text-xs text-muted-foreground">
+                                            Drop a chat here
                                         </div>
                                     )}
                                 </div>
