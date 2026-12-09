@@ -1343,7 +1343,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                     </div>
                                     <div className="min-w-0 flex-1 space-y-0.5">
                                         <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
-                                            <h3 className="text-xs sm:text-sm font-bold text-foreground truncate max-w-[110px] sm:max-w-[200px] leading-tight">
+                                            <h3 className="text-xs sm:text-sm font-bold text-foreground truncate leading-tight">
                                                 {selectedThread.contactName}
                                             </h3>
                                             <button
@@ -1354,22 +1354,6 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                             >
                                                 <Pencil className="size-2.5 sm:size-3" />
                                             </button>
-                                            <span className="rounded bg-[#47b672]/15 px-1.5 py-0.2 text-[9px] font-semibold text-[#28804c] dark:text-[#52c480] truncate max-w-[90px] hidden xl:inline-block shrink-0">
-                                                {selectedThread.channel}
-                                            </span>
-                                            <span className={`rounded px-1.5 py-0.2 text-[9px] font-semibold border hidden 2xl:inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${selectedThread.status === 'resolved'
-                                                    ? 'bg-muted text-muted-foreground border-border/70'
-                                                    : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
-                                                }`}>
-                                                <span className={`size-1.5 rounded-full ${selectedThread.status === 'resolved' ? 'bg-muted-foreground' : 'bg-emerald-500'}`} />
-                                                {selectedThread.status === 'resolved' ? 'Resolved' : 'Open'}
-                                            </span>
-                                            {selectedThread.stage && (
-                                                <span className={`rounded px-1.5 py-0.2 text-[9px] font-semibold border hidden 2xl:inline-flex whitespace-nowrap shrink-0 ${STAGE_CONFIG[selectedThread.stage]?.badge || 'bg-muted text-muted-foreground'
-                                                    }`}>
-                                                    {STAGE_CONFIG[selectedThread.stage]?.icon || '🎯'} {selectedThread.stage}
-                                                </span>
-                                            )}
                                         </div>
                                         <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] text-muted-foreground font-mono leading-none truncate">
                                             <span>{selectedThread.phone}</span>
@@ -1417,11 +1401,6 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                             <span className="hidden sm:inline">Resolve</span>
                                         </Button>
                                     )}
-
-                                    <Badge variant="outline" className="hidden xl:flex text-[10px] border-[#47b672]/40 text-[#28804c] dark:text-[#52c480] gap-1 py-0.5 px-2 whitespace-nowrap">
-                                        <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                        24h Window
-                                    </Badge>
                                 </div>
                             </div>
 
@@ -1442,7 +1421,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                     >
                                         <div
                                             className={`rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs shadow-xs leading-relaxed max-w-full min-w-0 break-words [overflow-wrap:anywhere] [word-break:break-word] ${msg.sender === 'agent'
-                                                    ? 'bg-[#d9fdd3] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef] rounded-tr-xs'
+                                                    ? 'bg-[#063b29] text-white dark:bg-[#005c4b] dark:text-[#e9edef] rounded-tr-xs'
                                                     : msg.sender === 'bot'
                                                         ? 'bg-card text-foreground border border-purple-500/30 rounded-tl-xs'
                                                         : 'bg-card text-foreground border border-border rounded-tl-xs'
