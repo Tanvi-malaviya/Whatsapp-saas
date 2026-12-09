@@ -50,7 +50,7 @@ export default function Subscription({
     profile,
     checkoutReady,
 }: Props) {
-    const { currentOrg } = usePage<{ currentOrg?: { wallet_balance?: number } }>().props;
+    const { wallet } = usePage<{ wallet?: { total_balance_formatted?: string } }>().props;
     const { busy, notice, checkout } = useCheckout();
     const [details, setDetails] = useState({
         billing_email: profile.billing_email ?? '',
@@ -200,7 +200,7 @@ export default function Subscription({
                         <div>
                             <p className="text-xs font-medium text-slate-400">Wallet balance</p>
                             <p className="text-3xl font-bold tabular-nums text-amber-400 mt-1">
-                                ₹{Number(currentOrg?.wallet_balance ?? 0).toFixed(2)}
+                                {wallet?.total_balance_formatted ?? '₹0.00'}
                             </p>
                             <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                                 Pays for each WhatsApp message you send. Kept separate from your plan.
