@@ -85,17 +85,17 @@ export function WorkspaceSwitcher() {
                     <button
                         type="button"
                         title={currentOrg.name}
-                        className="flex w-full items-center justify-between rounded-xl border border-border bg-background p-2 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none group-data-[collapsible=icon]:justify-center shadow-2xs hover:bg-muted/60 transition-colors text-left"
+                        className="flex w-full items-center justify-between rounded-xl border border-transparent bg-transparent p-2 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none group-data-[collapsible=icon]:justify-center hover:bg-slate-800/70 dark:hover:bg-slate-100 transition-colors text-left"
                     >
                         <div className="flex items-center gap-2.5 truncate group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0">
-                            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-sm shadow-xs">
+                            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#10b981] text-slate-950 font-bold text-sm shadow-xs">
                                 {currentOrg.name.slice(0, 1).toUpperCase()}
                             </div>
                             <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
-                                <span className="truncate text-xs font-bold text-foreground">
+                                <span className="truncate text-xs font-bold text-white dark:text-slate-900">
                                     {currentOrg.name}
                                 </span>
-                                <span className="truncate text-[10px] text-muted-foreground font-medium capitalize">
+                                <span className="truncate text-[10px] text-slate-400 dark:text-slate-500 font-medium capitalize">
                                     {currentOrg.role ? currentOrg.role.toLowerCase() : 'Admin'}
                                 </span>
                             </div>
@@ -124,7 +124,7 @@ export function WorkspaceSwitcher() {
                                 <div className="flex items-center gap-2.5">
                                     <div
                                         className={`flex size-7 items-center justify-center rounded-lg text-xs font-bold ${
-                                            isSelected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                                            isSelected ? 'bg-[#10b981] text-slate-950' : 'bg-muted text-muted-foreground'
                                         }`}
                                     >
                                         {org.name.slice(0, 1).toUpperCase()}
