@@ -56,7 +56,7 @@ import { NavUser } from '@/components/nav-user';
 
 export function AppSidebar() {
     const { url } = usePage();
-    const { auth, tenant, inboxUnreadCount } = usePage().props as any;
+    const { auth, tenant, inboxUnreadCount, wallet } = usePage().props as any;
     const { state, isMobile, setOpenMobile } = useSidebar();
     const isCollapsed = state === 'collapsed';
     const currentOrg = tenant?.current;
@@ -127,7 +127,7 @@ export function AppSidebar() {
                         <div>
                             <p className="text-[11px] font-medium text-slate-400">Wallet</p>
                             <p className="text-base font-bold tracking-tight text-amber-400">
-                                ₹{Number(currentOrg?.wallet_balance ?? 0).toFixed(2)}
+                                {wallet?.total_balance_formatted ?? '₹0.00'}
                             </p>
                         </div>
                         <Link
