@@ -1328,7 +1328,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                         <div className="flex flex-col h-full">
                             {/* Thread Header with Contact Options - Clean Compact, No Scrollbars */}
                             <div className="min-h-12 border-b border-border/80 px-2 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between bg-card shrink-0 gap-1.5 sm:gap-2">
-                                <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
                                     <button
                                         type="button"
                                         onClick={() => setSelectedThread(null)}
@@ -1354,10 +1354,10 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                             >
                                                 <Pencil className="size-2.5 sm:size-3" />
                                             </button>
-                                            <span className="rounded bg-[#47b672]/15 px-1.5 py-0.2 text-[9px] font-semibold text-[#28804c] dark:text-[#52c480] whitespace-nowrap shrink-0">
+                                            <span className="rounded bg-[#47b672]/15 px-1.5 py-0.2 text-[9px] font-semibold text-[#28804c] dark:text-[#52c480] truncate max-w-[90px] hidden xl:inline-block shrink-0">
                                                 {selectedThread.channel}
                                             </span>
-                                            <span className={`rounded px-1.5 py-0.2 text-[9px] font-semibold border hidden sm:inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${selectedThread.status === 'resolved'
+                                            <span className={`rounded px-1.5 py-0.2 text-[9px] font-semibold border hidden 2xl:inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${selectedThread.status === 'resolved'
                                                     ? 'bg-muted text-muted-foreground border-border/70'
                                                     : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
                                                 }`}>
@@ -1365,7 +1365,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                                 {selectedThread.status === 'resolved' ? 'Resolved' : 'Open'}
                                             </span>
                                             {selectedThread.stage && (
-                                                <span className={`rounded px-1.5 py-0.2 text-[9px] font-semibold border hidden sm:inline-flex whitespace-nowrap shrink-0 ${STAGE_CONFIG[selectedThread.stage]?.badge || 'bg-muted text-muted-foreground'
+                                                <span className={`rounded px-1.5 py-0.2 text-[9px] font-semibold border hidden 2xl:inline-flex whitespace-nowrap shrink-0 ${STAGE_CONFIG[selectedThread.stage]?.badge || 'bg-muted text-muted-foreground'
                                                     }`}>
                                                     {STAGE_CONFIG[selectedThread.stage]?.icon || '🎯'} {selectedThread.stage}
                                                 </span>
@@ -1418,7 +1418,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                         </Button>
                                     )}
 
-                                    <Badge variant="outline" className="hidden lg:flex text-[10px] border-[#47b672]/40 text-[#28804c] dark:text-[#52c480] gap-1 py-0.5 px-2">
+                                    <Badge variant="outline" className="hidden xl:flex text-[10px] border-[#47b672]/40 text-[#28804c] dark:text-[#52c480] gap-1 py-0.5 px-2 whitespace-nowrap">
                                         <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                                         24h Window
                                     </Badge>
