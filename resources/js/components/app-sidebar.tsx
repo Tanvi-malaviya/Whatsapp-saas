@@ -99,14 +99,14 @@ export function AppSidebar() {
         return current === target;
     };
 
-    const activeClass = 'bg-primary/10 text-primary font-semibold';
-    const inactiveClass = 'text-foreground/80 hover:bg-muted/70 hover:text-foreground';
+    const activeClass = '!bg-[#10b981] !text-slate-950 font-semibold rounded-lg [&_svg]:!text-slate-950 dark:!bg-[#10b981] dark:!text-white dark:[&_svg]:!text-white';
+    const inactiveClass = 'text-slate-300 hover:bg-slate-800/70 hover:text-white dark:text-slate-700 dark:hover:bg-slate-100 dark:hover:text-slate-900 rounded-lg';
 
     return (
         <Sidebar
             collapsible="icon"
             variant="inset"
-            className="border-r border-border bg-card h-svh"
+            className="border-r border-slate-800/80 bg-[#0b111a] text-slate-200 h-svh [&_[data-sidebar=sidebar]]:bg-[#0b111a] [&_[data-sidebar=sidebar]]:text-slate-200 [&_[data-sidebar=group-label]]:text-slate-400 dark:border-slate-200 dark:bg-white dark:text-slate-900 dark:[&_[data-sidebar=sidebar]]:bg-white dark:[&_[data-sidebar=sidebar]]:text-slate-900 dark:[&_[data-sidebar=group-label]]:text-slate-500"
             onClick={(e) => {
                 if (isMobile && (e.target as HTMLElement).closest('a')) {
                     setOpenMobile(false);
@@ -114,7 +114,7 @@ export function AppSidebar() {
             }}
         >
             {/* 1. Workspace Profile Header */}
-            <SidebarHeader className="border-b border-border/70 p-2 group-data-[collapsible=icon]:p-1.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
+            <SidebarHeader className="border-b border-slate-800/80 dark:border-slate-200 p-2 group-data-[collapsible=icon]:p-1.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
                 <WorkspaceSwitcher />
             </SidebarHeader>
 
@@ -562,7 +562,7 @@ export function AppSidebar() {
             </SidebarContent>
 
             {/* 3. Footer (User Profile & Workspace) */}
-            <SidebarFooter className="border-t border-border/70 p-2 group-data-[collapsible=icon]:p-1.5 shrink-0">
+            <SidebarFooter className="border-t border-slate-800/80 dark:border-slate-200 p-2 group-data-[collapsible=icon]:p-1.5 shrink-0">
                 <NavUser />
             </SidebarFooter>
             <SidebarRail />
