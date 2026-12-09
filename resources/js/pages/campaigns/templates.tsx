@@ -723,6 +723,34 @@ export default function MessageTemplates({
                                                 </div>
                                             )}
 
+                                            {activePreviewTemplate.headerFormat === 'IMAGE' && (
+                                                (activePreviewTemplate as any).headerMediaUrl ? (
+                                                    <img
+                                                        src={(activePreviewTemplate as any).headerMediaUrl}
+                                                        alt="Template header"
+                                                        className="w-full max-h-48 object-cover rounded-md border border-border/40"
+                                                    />
+                                                ) : (
+                                                    <div className="flex items-center justify-center gap-2 bg-muted/40 h-28 rounded-md text-xs font-medium text-muted-foreground border border-border/40">
+                                                        <span>🖼️ Image Header</span>
+                                                    </div>
+                                                )
+                                            )}
+
+                                            {activePreviewTemplate.headerFormat === 'VIDEO' && (
+                                                (activePreviewTemplate as any).headerMediaUrl ? (
+                                                    <video
+                                                        src={(activePreviewTemplate as any).headerMediaUrl}
+                                                        controls
+                                                        className="w-full max-h-48 rounded-md border border-border/40"
+                                                    />
+                                                ) : (
+                                                    <div className="flex items-center justify-center gap-2 bg-muted/40 h-28 rounded-md text-xs font-medium text-muted-foreground border border-border/40">
+                                                        <span>🎬 Video Header</span>
+                                                    </div>
+                                                )
+                                            )}
+
                                             {activePreviewTemplate.headerFormat === 'DOCUMENT' && (
                                                 <div className="flex items-center gap-2 bg-muted/40 p-2 rounded text-xs font-medium text-foreground border border-border/40">
                                                     <FileText className="size-4 text-red-500" />
@@ -796,7 +824,22 @@ export default function MessageTemplates({
             </div>
 
             {/* Create Meta Template Dialog */}
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <Dialog
+                open={isCreateOpen}
+                onOpenChange={(open) => {
+                    setIsCreateOpen(open);
+                    if (!open) {
+                        setNewName('');
+                        setNewHeaderType('NONE');
+                        setNewHeaderText('');
+                        setNewHeaderFile(null);
+                        setNewHeaderFileWarning(null);
+                        setNewBody('');
+                        setNewFooter('');
+                        setSubmitError(null);
+                    }
+                }}
+            >
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="text-sm font-semibold flex items-center gap-2">
@@ -913,6 +956,15 @@ export default function MessageTemplates({
                                         Meta requires an example video under 16 MB. The video will be sent to Meta for official approval.
                                     </p>
                                 )}
+                                {newHeaderFile && newHeaderType === 'VIDEO' && (
+                                    <div className="mt-2">
+                                        <video
+                                            src={URL.createObjectURL(newHeaderFile)}
+                                            controls
+                                            className="w-full max-h-36 rounded-lg border border-border/60 bg-black"
+                                        />
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -930,6 +982,15 @@ export default function MessageTemplates({
                                     required
                                 />
                                 <p className="text-[10px] text-muted-foreground">Max 5 MB image for header preview.</p>
+                                {newHeaderFile && newHeaderType === 'IMAGE' && (
+                                    <div className="mt-2">
+                                        <img
+                                            src={URL.createObjectURL(newHeaderFile)}
+                                            alt="Header preview"
+                                            className="w-full max-h-28 object-contain bg-background rounded-lg border border-border/60"
+                                        />
+                                    </div>
+                                )}
                             </div>
                         )}
 

@@ -576,32 +576,29 @@ export default function CampaignsList({
         <>
             <Head title="WhatsApp Broadcasts & Meta Campaigns - Sathwara InfoTech" />
 
-            <div className="space-y-4 w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 pb-12">
+            <div className="space-y-4 w-full px-4 sm:px-6 py-4 pb-12">
                 {/* Header Banner Card */}
                 <div className="bg-card border border-border/70 rounded-2xl p-4 sm:p-5 shadow-2xs">
                     {/* Top Row: Title, Badge, and Primary Action */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <div className="flex flex-wrap items-center gap-2">
-                                <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground">
-                                    WhatsApp Broadcasts &amp; Campaigns
+                                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                                    Broadcasts
                                 </h1>
-                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 text-[10px] font-bold uppercase tracking-wider shrink-0">
-                                    Meta Cloud API
-                                </Badge>
                             </div>
                             <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                                Broadcast official Meta-approved templates to targeted contacts or segments with live delivery tracking.
+                                Send one approved message to many opted-in contacts at once, and track who read it.
                             </p>
                         </div>
 
                         <Button
                             size="sm"
                             onClick={handleNewCampaignClick}
-                            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-8.5 text-xs font-semibold shadow-xs px-4 rounded-lg cursor-pointer shrink-0 self-start sm:self-auto"
+                            className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5 h-8.5 text-xs font-semibold shadow-xs px-4 rounded-lg cursor-pointer shrink-0 self-start sm:self-auto"
                         >
                             <Plus className="size-4" />
-                            New Campaign
+                            New campaign
                         </Button>
                     </div>
 
@@ -1042,62 +1039,94 @@ export default function CampaignsList({
 
                 {/* Empty State when no campaigns have been launched yet */}
                 {recentCampaigns.length === 0 && (
-                    <div className="flex flex-col items-center justify-center p-12 text-center bg-card rounded-2xl border border-dashed border-border shadow-2xs space-y-3 my-4">
-                        <div className="size-14 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                            <Send className="size-7" />
-                        </div>
-                        <div className="max-w-md space-y-1">
-                            <h3 className="text-base font-bold text-foreground">
-                                No Broadcast Campaigns Dispatched Yet
+                    <div className="bg-card rounded-2xl border border-border/80 p-6 sm:p-8 shadow-2xs space-y-6 my-4">
+                        <div className="text-center max-w-xl mx-auto space-y-2">
+                            <span className="inline-block rounded-full bg-amber-500/10 px-3 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                                No campaigns yet
+                            </span>
+                            <h3 className="text-lg sm:text-xl font-bold text-foreground">
+                                Send your first broadcast in 3 steps
                             </h3>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                Broadcast verified WhatsApp templates to your contact list or segment with live delivery status. Templates will be selected when composing your campaign.
+                                WhatsApp only allows broadcasts with a Meta-approved template. Start there — approval usually takes a few minutes to a few hours.
                             </p>
                         </div>
-                        <Button
-                            onClick={handleNewCampaignClick}
-                            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 text-xs font-semibold h-9 shadow-xs mt-2"
-                        >
-                            <Plus className="size-4" />
-                            Create First Broadcast Campaign
-                        </Button>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-2.5 flex flex-col justify-between">
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-700 text-white text-xs font-bold">1</span>
+                                        <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600">Start here</span>
+                                    </div>
+                                    <h4 className="text-sm font-bold text-foreground">Get a template approved</h4>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                        Write your message once and submit it to Meta for approval.
+                                    </p>
+                                </div>
+                                <Link href="/templates" className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400">
+                                    Create template →
+                                </Link>
+                            </div>
+
+                            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-2.5 flex flex-col justify-between">
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-700 text-white text-xs font-bold">2</span>
+                                        <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600">Ready</span>
+                                    </div>
+                                    <h4 className="text-sm font-bold text-foreground">Pick who gets it</h4>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                        Choose a segment — for example &quot;All opted-in contacts&quot;.
+                                    </p>
+                                </div>
+                                <Link href="/segments" className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400">
+                                    View segments →
+                                </Link>
+                            </div>
+
+                            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-2.5 flex flex-col justify-between">
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-700 text-white text-xs font-bold">3</span>
+                                        <span className="text-[10px] font-semibold text-muted-foreground">Locked</span>
+                                    </div>
+                                    <h4 className="text-sm font-bold text-foreground">Send or schedule</h4>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                        Send now or pick a time. Watch sent, delivered and read live.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleNewCampaignClick}
+                                    className="text-left text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 cursor-pointer"
+                                >
+                                    New campaign →
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 )}
 
-                {/* Broadcast Guide & Quick Link Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="rounded-xl border border-border/70 bg-card p-4 shadow-2xs space-y-2.5">
-                        <div className="flex items-center gap-2">
-                            <div className="size-6.5 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                                <FileText className="size-3.5" />
-                            </div>
-                            <h3 className="text-xs font-bold text-foreground">
-                                WhatsApp Templates Management
-                            </h3>
-                        </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                            Templates are chosen when composing a <strong>New Campaign</strong>. To create new templates, submit them to Meta for approval, or sync approved templates:
-                        </p>
-                        <Button variant="outline" size="sm" asChild className="h-7 text-xs font-semibold rounded-lg mt-1">
-                            <Link href="/templates">
-                                Open Templates Management &rarr;
-                            </Link>
-                        </Button>
+                {/* Stay safe with Meta */}
+                <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <h3 className="text-sm font-bold text-foreground">Stay safe with Meta</h3>
+                        <p className="text-xs text-muted-foreground">Follow these and your number keeps a good quality rating.</p>
                     </div>
-
-                    <div className="rounded-xl border border-border/70 bg-card p-4 shadow-2xs space-y-2.5">
+                    <div className="space-y-2 text-xs text-foreground">
                         <div className="flex items-center gap-2">
-                            <div className="size-6.5 rounded-md bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
-                                <Sparkles className="size-3.5" />
-                            </div>
-                            <h3 className="text-xs font-bold text-foreground">
-                                Meta Broadcast Rules &amp; Compliance
-                            </h3>
+                            <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 text-[11px] font-bold">✓</span>
+                            <span>Only message contacts who opted in.</span>
                         </div>
-                        <ul className="text-xs text-muted-foreground space-y-1.5 list-disc pl-4 leading-relaxed">
-                            <li>Marketing and Utility broadcasts must always use official Meta-approved templates.</li>
-                            <li>Recipients must have opted in. High block rates reduce your Meta messaging quality rating.</li>
-                        </ul>
+                        <div className="flex items-center gap-2">
+                            <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 text-[11px] font-bold">✓</span>
+                            <span>Marketing and utility broadcasts must use approved templates.</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="flex size-5 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 text-[11px] font-bold">!</span>
+                            <span>Many blocks or reports lower your quality rating and daily limit.</span>
+                        </div>
                     </div>
                 </div>
             </div>

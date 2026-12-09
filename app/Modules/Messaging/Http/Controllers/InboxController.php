@@ -57,12 +57,20 @@ class InboxController extends Controller
     {
         $this->drainPendingWebhooks($org);
 
+        $channels = WhatsAppChannel::where('organization_id', $org->id)
+            ->where('status', 'connected')
+            ->get();
+        $activePhoneIds = $channels->pluck('phone_number_id')->filter()->values()->all();
+
         $conversations = Conversation::where('organization_id', $org->id)
+            ->when(
+                ! empty($activePhoneIds),
+                fn ($q) => $q->whereIn('channel_phone_number_id', $activePhoneIds),
+                fn ($q) => $q->whereRaw('1 = 0')
+            )
             ->with(['messages' => fn ($q) => $q->orderBy('created_at', 'asc')])
             ->orderBy('last_message_at', 'desc')
             ->get();
-
-        $channels = WhatsAppChannel::where('organization_id', $org->id)->get();
 
         return $conversations->map(function ($c) use ($channels) {
             $lastMsg = $c->messages->last();

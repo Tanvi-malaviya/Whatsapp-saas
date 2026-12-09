@@ -63,6 +63,10 @@ interface DashboardProps {
         total_messages: number;
         inbound_messages: number;
         outbound_messages: number;
+        today_sent_messages?: number;
+        total_contacts?: number;
+        approved_templates?: number;
+        crm_conversions?: number;
         active_24h: number;
         total_conversations: number;
         templates_count: number;
@@ -95,6 +99,8 @@ interface DashboardProps {
     }>;
     isSubscriptionActive?: boolean;
     subscriptionStatus?: string;
+    planName?: string;
+    planExpiresAt?: string | null;
 }
 
 export default function Dashboard({
@@ -105,6 +111,10 @@ export default function Dashboard({
         total_messages: 0,
         inbound_messages: 0,
         outbound_messages: 0,
+        today_sent_messages: 0,
+        total_contacts: 0,
+        approved_templates: 0,
+        crm_conversions: 0,
         active_24h: 0,
         total_conversations: 0,
         templates_count: 0,
@@ -115,6 +125,8 @@ export default function Dashboard({
     botFlows = [],
     isSubscriptionActive = false,
     subscriptionStatus = 'pending',
+    planName = 'Annual Business Plan',
+    planExpiresAt = null,
 }: DashboardProps) {
     const { tenant } = usePage().props as any;
     const currentOrg = tenant?.current || {
@@ -143,7 +155,7 @@ export default function Dashboard({
         <>
             <Head title={`Dashboard - ${currentOrg.name} | WhatsApp Business SaaS`} />
 
-            <div className="flex flex-1 flex-col gap-3.5 p-3.5 sm:p-5 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden font-sans">
+            <div className="flex flex-1 flex-col gap-3.5 p-3.5 sm:p-5 w-full min-w-0 overflow-x-clip font-sans">
                 {/* 1. Compact Workspace Status & Quick Action Bar */}
                 <div className="relative overflow-hidden rounded-xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-slate-900/5 p-3.5 sm:p-4 shadow-sm backdrop-blur-md">
                     <div className="absolute -top-12 -right-12 size-40 rounded-full bg-emerald-500/10 blur-2xl pointer-events-none" />
@@ -235,64 +247,86 @@ export default function Dashboard({
                     </div>
                 )}
 
+                {/* Membership / Plan Showcase Banner */}
+                <div className="rounded-xl bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 p-4 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <Crown className="size-4 text-amber-400" />
+                            <h3 className="text-sm font-bold">{planName}</h3>
+                            <Badge className="bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-[10px] uppercase">
+                                {isSubscriptionActive ? 'Active' : subscriptionStatus}
+                            </Badge>
+                        </div>
+                        <p className="text-xs text-emerald-100/80 mt-1">
+                            {planExpiresAt
+                                ? `Membership active • Renews / Ends on ${planExpiresAt}`
+                                : 'Your finalized membership plan settings and active features are enabled.'}
+                        </p>
+                    </div>
+                    <Button size="sm" variant="secondary" className="bg-white/10 hover:bg-white/20 text-white border-0 text-xs shrink-0" asChild>
+                        <Link href="/subscription">Manage Plan →</Link>
+                    </Button>
+                </div>
+
                 {/* 2. Four Luxury KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {/* KPI 1 */}
+                    {/* KPI 1: Total Contacts */}
                     <div className="group relative overflow-hidden rounded-xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.07] via-card to-card p-3.5 shadow-2xs hover:shadow-md hover:border-emerald-500/40 transition-all duration-300">
                         <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Total Messages
+                                Total Contacts
                             </span>
                             <div className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20 group-hover:scale-110 transition-transform">
                                 <MessageSquare className="size-3.5" />
                             </div>
                         </div>
                         <div className="mt-2 flex items-baseline justify-between">
-                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.total_messages}</span>
+                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.total_contacts ?? 0}</span>
                             <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                                100% Synced
-                            </span>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1.5 font-medium">
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{metrics.inbound_messages} Inbound</span>
-                            <span>•</span>
-                            <span>{metrics.outbound_messages} Outbound</span>
-                        </p>
-                    </div>
-
-                    {/* KPI 2 */}
-                    <div className="group relative overflow-hidden rounded-xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.07] via-card to-card p-3.5 shadow-2xs hover:shadow-md hover:border-cyan-500/40 transition-all duration-300">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Active 24h Window
-                            </span>
-                            <div className="flex size-7 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 ring-1 ring-cyan-500/20 group-hover:scale-110 transition-transform">
-                                <Clock className="size-3.5" />
-                            </div>
-                        </div>
-                        <div className="mt-2 flex items-baseline justify-between">
-                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.active_24h}</span>
-                            <span className="rounded-md bg-cyan-500/10 px-1.5 py-0.5 text-[10px] font-bold text-cyan-700 dark:text-cyan-300">
-                                Free Sessions
+                                CRM Contacts
                             </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-1 font-medium">
-                            {metrics.total_conversations} total lifetime customer threads
+                            Total contact numbers added
                         </p>
                     </div>
 
-                    {/* KPI 3 */}
+                    {/* KPI 2: Today Sent & All Messages Sent */}
+                    <div className="group relative overflow-hidden rounded-xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.07] via-card to-card p-3.5 shadow-2xs hover:shadow-md hover:border-cyan-500/40 transition-all duration-300">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                                Sent Messages
+                            </span>
+                            <div className="flex size-7 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 ring-1 ring-cyan-500/20 group-hover:scale-110 transition-transform">
+                                <Send className="size-3.5" />
+                            </div>
+                        </div>
+                        <div className="mt-2 flex items-baseline justify-between gap-2">
+                            <div>
+                                <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.today_sent_messages ?? 0}</span>
+                                <span className="ml-1.5 text-[11px] text-muted-foreground font-medium">Today</span>
+                            </div>
+                            <span className="rounded-md bg-cyan-500/10 px-2 py-0.5 text-[11px] font-bold text-cyan-700 dark:text-cyan-300">
+                                All: {metrics.outbound_messages}
+                            </span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-1 font-medium">
+                            Today sent &amp; total outbound messages
+                        </p>
+                    </div>
+
+                    {/* KPI 3: Total Approved Templates */}
                     <div className="group relative overflow-hidden rounded-xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.07] via-card to-card p-3.5 shadow-2xs hover:shadow-md hover:border-purple-500/40 transition-all duration-300">
                         <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Meta Templates
+                                Approved Templates
                             </span>
                             <div className="flex size-7 items-center justify-center rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 ring-1 ring-purple-500/20 group-hover:scale-110 transition-transform">
                                 <FileText className="size-3.5" />
                             </div>
                         </div>
                         <div className="mt-2 flex items-baseline justify-between">
-                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.templates_count}</span>
+                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.approved_templates ?? metrics.templates_count}</span>
                             <span className="rounded-md bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300">
                                 Meta Approved
                             </span>
@@ -302,20 +336,20 @@ export default function Dashboard({
                         </p>
                     </div>
 
-                    {/* KPI 4 */}
+                    {/* KPI 4: CRM Conversions */}
                     <div className="group relative overflow-hidden rounded-xl border border-amber-500/20 bg-gradient-to-br from-amber-500/[0.07] via-card to-card p-3.5 shadow-2xs hover:shadow-md hover:border-amber-500/40 transition-all duration-300">
                         <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Bot Automation
+                                CRM Conversions
                             </span>
                             <div className="flex size-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20 group-hover:scale-110 transition-transform">
                                 <Zap className="size-3.5" />
                             </div>
                         </div>
                         <div className="mt-2 flex items-baseline justify-between">
-                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.bot_flows_count}</span>
+                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.crm_conversions ?? 0}</span>
                             <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                                Active Rule
+                                Meta CRM
                             </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-1 font-medium">
@@ -515,16 +549,6 @@ export default function Dashboard({
                                 </div>
 
                                 <div className="space-y-2 text-xs">
-                                    <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                                        <span className="text-muted-foreground">Account Health:</span>
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">
-                                                Quality: {channel.quality}
-                                            </span>
-                                            <span className="text-[10px] text-muted-foreground font-semibold">{channel.tier}</span>
-                                        </div>
-                                    </div>
-
                                     <div className="flex items-center justify-between border-b border-border/40 pb-1.5 font-mono">
                                         <span className="text-muted-foreground font-sans">Phone ID:</span>
                                         <div className="flex items-center gap-1.5">
@@ -568,6 +592,42 @@ export default function Dashboard({
                                 </Button>
                             </div>
                         )}
+
+                        {/* Sales Pipeline Card */}
+                        <div className="rounded-xl border border-border/80 bg-card p-4 shadow-sm space-y-3">
+                            <h3 className="text-sm font-bold text-foreground">Sales pipeline</h3>
+                            <div className="space-y-2.5">
+                                {[
+                                    { label: 'New lead', count: metrics.crm_conversions ?? metrics.total_conversations, color: 'bg-blue-500' },
+                                    { label: 'Qualified', count: 0, color: 'bg-purple-500' },
+                                    { label: 'Proposal sent', count: 0, color: 'bg-amber-500' },
+                                    { label: 'Deal won', count: 0, color: 'bg-emerald-500' },
+                                ].map((stage) => {
+                                    const max = Math.max(metrics.crm_conversions ?? metrics.total_conversations, 1);
+                                    const pct = Math.min(100, Math.round((stage.count / max) * 100));
+                                    return (
+                                        <div key={stage.label} className="space-y-1">
+                                            <div className="flex items-center justify-between text-xs">
+                                                <span className="font-medium text-foreground">{stage.label}</span>
+                                                <span className="font-bold text-foreground">{stage.count}</span>
+                                            </div>
+                                            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                                                <div
+                                                    className={`h-full rounded-full ${stage.color} transition-all`}
+                                                    style={{ width: `${pct}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <Link
+                                href="/crm/pipeline"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 pt-1"
+                            >
+                                Open lead pipeline →
+                            </Link>
+                        </div>
 
                         {/* 2. Interactive Test QR & Click-to-Chat Widget */}
                         <div className="rounded-xl border border-border/80 bg-card p-4 shadow-sm text-center space-y-3">

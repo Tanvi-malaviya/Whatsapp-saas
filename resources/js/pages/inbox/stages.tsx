@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Kanban,
     Plus,
@@ -45,6 +45,44 @@ interface ChatStagesProps {
 }
 
 export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
+    const dummyLeads: LeadCard[] = [
+        {
+            id: 'demo-stage-1',
+            contactName: 'Valued Customer',
+            phone: '+91 95586 82211',
+            dealValue: 215000,
+            interest: 'Prospect',
+            stage: 'New',
+            daysInStage: 1,
+            lastActive: '2h ago',
+            lastMessage: 'Hi! Welcome to Round Dot Media — how can we help you today?',
+            status: 'open',
+        },
+        {
+            id: 'demo-stage-2',
+            contactName: '+91 77779 47881',
+            phone: '+91 77779 47881',
+            dealValue: 45000,
+            interest: 'Prospect',
+            stage: 'New',
+            daysInStage: 1,
+            lastActive: '18h ago',
+            lastMessage: 'Ahmedabad → Rajkot, 2 days, 15 passengers, Urbania preferred.',
+            status: 'open',
+        },
+        {
+            id: 'demo-stage-3',
+            contactName: 'RoundDot Media Lead',
+            phone: '+91 70162 81516',
+            dealValue: 25000,
+            interest: 'Trial',
+            stage: 'Qualified',
+            daysInStage: 2,
+            lastActive: '5h ago',
+            lastMessage: 'Interested in the first month trial package.',
+            status: 'open',
+        },
+    ];
     const [leads, setLeads] = useState<LeadCard[]>(initialLeads || []);
 
     const moveStage = async (leadId: string, direction: 'next' | 'prev') => {
@@ -81,8 +119,20 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
         }
     };
 
-    const activeLeadsCount = leads.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost').length;
-    const wonCount = leads.filter((l) => l.stage === 'Won').length;
+    const { url } = usePage();
+    const searchQuery = new URLSearchParams(url.split('?')[1] || '').get('search')?.toLowerCase().trim() || '';
+    const filteredLeads = searchQuery
+        ? leads.filter(
+              (l) =>
+                  l.contactName.toLowerCase().includes(searchQuery) ||
+                  l.phone.toLowerCase().includes(searchQuery) ||
+                  (l.lastMessage && l.lastMessage.toLowerCase().includes(searchQuery)) ||
+                  (l.interest && l.interest.toLowerCase().includes(searchQuery))
+          )
+        : leads;
+
+    const activeLeadsCount = filteredLeads.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost').length;
+    const wonCount = filteredLeads.filter((l) => l.stage === 'Won').length;
 
     return (
         <>
@@ -91,9 +141,12 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
             <div className="flex-1 flex flex-col gap-5 p-4 sm:p-6 min-w-0">
                 {/* Compact Action Toolbar */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/60 pb-3.5">
-                    <p className="text-xs sm:text-sm text-muted-foreground">
-                        Track every WhatsApp prospect from initial message to paid conversion.
-                    </p>
+                    <div className="space-y-1">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Chat stages</h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground">
+                            Move each WhatsApp chat from first message to paid customer. Drag a card to the next stage.
+                        </p>
+                    </div>
 
                     <div className="flex items-center gap-3 shrink-0">
                         <div className="rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs text-right shadow-2xs">
@@ -111,11 +164,20 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
                 {/* Kanban Pipeline Board (Horizontal Scrollable) */}
                 <div className="flex gap-4 overflow-x-auto pb-4 items-start">
                     {STAGES.map((col) => {
-                        const colLeads = leads.filter((l) => l.stage === col.id);
+                        const colLeads = filteredLeads.filter((l) => l.stage === col.id);
 
                         return (
                             <div
                                 key={col.id}
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => {
+                                    e.preventDefault();
+                                    const leadId = e.dataTransfer.getData('text/plain');
+                                    if (!leadId) return;
+                                    setLeads((prev) =>
+                                        prev.map((l) => (l.id === leadId ? { ...l, stage: col.id, daysInStage: 0 } : l))
+                                    );
+                                }}
                                 className="w-72 shrink-0 rounded-xl border border-border bg-card shadow-2xs flex flex-col max-h-[calc(100vh-210px)]"
                             >
                                 {/* Column Header */}
@@ -135,71 +197,42 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
                                     {colLeads.map((lead) => (
                                         <div
                                             key={lead.id}
-                                            className="rounded-lg border border-border bg-background p-3 shadow-2xs hover:border-[#47b672]/60 transition-all space-y-2"
+                                            draggable
+                                            onDragStart={(e) => {
+                                                e.dataTransfer.setData('text/plain', lead.id);
+                                            }}
+                                            className="rounded-xl border border-border/80 bg-background p-3.5 shadow-2xs hover:border-emerald-500/50 transition-all space-y-2.5 cursor-grab active:cursor-grabbing"
                                         >
-                                            <div className="flex items-start justify-between gap-1">
+                                            <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0 flex-1">
-                                                    <h4 className="font-semibold text-xs text-foreground truncate">
+                                                    <h4 className="font-bold text-sm text-foreground truncate">
                                                         {lead.contactName}
                                                     </h4>
-                                                    <span className="text-[10px] text-muted-foreground font-mono block">
+                                                    <span className="text-[11px] text-muted-foreground block">
                                                         {lead.phone}
                                                     </span>
                                                 </div>
-                                                <Badge variant="outline" className="text-[10px] font-medium bg-muted/60 text-muted-foreground px-1.5 py-0.2 shrink-0">
+                                                <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400 shrink-0">
                                                     {lead.interest || 'Prospect'}
-                                                </Badge>
+                                                </span>
                                             </div>
 
                                             {lead.lastMessage && (
-                                                <p className="text-[11px] text-muted-foreground line-clamp-2 bg-muted/30 rounded p-1.5 border border-border/50">
+                                                <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
                                                     {lead.lastMessage}
                                                 </p>
                                             )}
 
-                                            <div className="flex items-center justify-between pt-1 border-t border-border/60 text-[10px] text-muted-foreground">
-                                                <span>In stage: {lead.daysInStage}d</span>
-                                                <span>{lead.lastActive}</span>
-                                            </div>
-
-                                            {/* Action Buttons: Chat & Move */}
-                                            <div className="flex items-center justify-between pt-1 gap-1">
-                                                <Button
-                                                    asChild
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-6 text-[10px] px-2 text-[#28804c] dark:text-[#52c480] border-[#47b672]/30 hover:bg-[#47b672]/10"
+                                            <div className="flex items-center justify-between pt-1 text-[11px]">
+                                                <span className="text-muted-foreground">
+                                                    In stage {lead.daysInStage} {lead.daysInStage === 1 ? 'day' : 'days'} · {lead.lastActive}
+                                                </span>
+                                                <Link
+                                                    href="/inbox"
+                                                    className="font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 shrink-0"
                                                 >
-                                                    <Link href="/inbox">
-                                                        <MessageSquare className="size-2.5 mr-1" />
-                                                        Chat
-                                                    </Link>
-                                                </Button>
-
-                                                <div className="flex items-center gap-1">
-                                                    {STAGES.findIndex((s) => s.id === lead.stage) > 0 && (
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
-                                                            onClick={() => moveStage(lead.id, 'prev')}
-                                                            title="Move backward"
-                                                        >
-                                                            ‹
-                                                        </Button>
-                                                    )}
-                                                    {STAGES.findIndex((s) => s.id === lead.stage) < STAGES.length - 1 && (
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            className="h-6 w-6 p-0 text-[#47b672] font-bold hover:bg-[#47b672]/10"
-                                                            onClick={() => moveStage(lead.id, 'next')}
-                                                            title="Advance stage"
-                                                        >
-                                                            ›
-                                                        </Button>
-                                                    )}
-                                                </div>
+                                                    Open chat →
+                                                </Link>
                                             </div>
                                         </div>
                                     ))}

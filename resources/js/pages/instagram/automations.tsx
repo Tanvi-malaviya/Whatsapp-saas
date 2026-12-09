@@ -195,23 +195,15 @@ export default function InstagramAutomations({
         <>
             <Head title="Instagram Automations & Comment-to-DM" />
 
-            <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6 max-w-7xl mx-auto w-full">
+            <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6 w-full">
                 {/* Header Banner */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-1">
                     <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <div className="size-8 rounded-lg bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center text-white shadow-xs">
-                                <Bot className="size-4.5" />
-                            </div>
-                            <h1 className="text-xl font-bold tracking-tight text-foreground">
-                                Instagram Automations
-                            </h1>
-                            <Badge variant="outline" className="text-[10px] uppercase font-semibold text-pink-600 border-pink-500/30 bg-pink-500/5">
-                                Reply Bot Engine
-                            </Badge>
-                        </div>
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                            Comment &amp; DM bot
+                        </h1>
                         <p className="text-xs sm:text-sm text-muted-foreground">
-                            Automatically send private DMs when users comment keywords on Posts/Reels, reply to direct messages, and handoff to human agents.
+                            When someone comments a keyword on your post or reel, send them a private DM automatically.
                         </p>
                     </div>
 
@@ -222,7 +214,7 @@ export default function InstagramAutomations({
                             className="bg-gradient-to-r from-[#e1306c] to-[#c13584] hover:opacity-95 text-white gap-1.5 h-9 text-xs shadow-xs font-semibold"
                         >
                             <Plus className="size-3.5" />
-                            {activeTab === 'comment_to_dm' ? 'Add Comment-to-DM' : 'Add DM Keyword Rule'}
+                            {activeTab === 'comment_to_dm' ? 'New comment-to-DM rule' : 'New DM keyword rule'}
                         </Button>
                     </div>
                 </div>

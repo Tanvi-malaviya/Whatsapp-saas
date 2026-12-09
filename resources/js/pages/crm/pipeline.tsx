@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Kanban,
     Plus,
@@ -128,7 +128,13 @@ export default function PipelinePage({
     totalPipelineValue = 0,
 }: PipelineProps) {
     const [leads, setLeads] = useState<Lead[]>(initialLeads);
-    const [searchTerm, setSearchTerm] = useState('');
+    const { url } = usePage();
+    const urlSearch = new URLSearchParams(url.split('?')[1] || '').get('search') || '';
+    const [searchTerm, setSearchTerm] = useState(urlSearch);
+
+    React.useEffect(() => {
+        setSearchTerm(urlSearch);
+    }, [urlSearch]);
     const [selectedSource, setSelectedSource] = useState('all');
     const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
     const [dragOverStage, setDragOverStage] = useState<string | null>(null);
@@ -395,113 +401,27 @@ export default function PipelinePage({
         <>
             <Head title="CRM Lead Pipeline | Sathwara InfoTech" />
 
-            <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6 max-w-[1600px] mx-auto w-full font-sans">
-                {/* Compact Action Toolbar */}
-                <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 via-background to-card p-4 sm:p-5 shadow-sm">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                            <Badge variant="outline" className="text-xs font-bold border-primary/40 text-primary">
-                                Kanban V2
-                            </Badge>
-                            <p className="text-xs sm:text-sm text-muted-foreground">
-                                Drag &amp; drop WhatsApp inquiries through your sales funnel with deal values (₹) and follow-up schedules.
-                            </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <Button
-                                onClick={() => setIsAddOpen(true)}
-                                className="h-9 px-4 text-xs font-semibold gap-1.5 shadow-sm"
-                            >
-                                <Plus className="size-4" />
-                                Add New Lead
-                            </Button>
-                        </div>
+            <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6 max-w-[1600px] mx-auto w-full font-sans min-w-0">
+                {/* Page Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                            Lead pipeline
+                        </h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            See every deal and its value. Drag a card right as the customer moves closer to paying.
+                        </p>
                     </div>
 
-                    {/* Quick KPI Bar */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-border/60">
-                        <div className="flex items-center gap-2.5">
-                            <div className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
-                                <IndianRupee className="size-4" />
-                            </div>
-                            <div>
-                                <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                    Pipeline Value
-                                </p>
-                                <p className="text-base sm:text-lg font-bold text-foreground">
-                                    {formatINR(totalPipelineValue)}
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-2.5">
-                            <div className="flex size-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
-                                <Briefcase className="size-4" />
-                            </div>
-                            <div>
-                                <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                    Active Deals
-                                </p>
-                                <p className="text-base sm:text-lg font-bold text-foreground">
-                                    {leads.length} Contacts
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-2.5">
-                            <div className="flex size-9 items-center justify-center rounded-lg bg-purple-500/10 text-purple-600">
-                                <TrendingUp className="size-4" />
-                            </div>
-                            <div>
-                                <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                    Win Rate
-                                </p>
-                                <p className="text-base sm:text-lg font-bold text-foreground">
-                                    {winRate}% Won ({wonCount})
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-2.5">
-                            <div className="flex size-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
-                                <Clock className="size-4" />
-                            </div>
-                            <div>
-                                <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                    Avg Follow-up
-                                </p>
-                                <p className="text-base sm:text-lg font-bold text-foreground">
-                                    ~2.4 Days
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Filter & Search Bar */}
-                <div className="flex flex-col gap-2.5">
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-card border border-border/80 rounded-xl p-3 shadow-2xs">
-                        <div className="relative w-full sm:w-80">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                            <input
-                                type="text"
-                                placeholder="Search lead name, phone, city, source..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full h-8 pl-9 pr-3 rounded-lg border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-1 focus:ring-primary"
-                            />
-                        </div>
-
-                        <div className="flex items-center gap-2 w-full sm:w-auto">
-                            <Filter className="size-3.5 text-muted-foreground" />
-                            <span className="text-xs text-muted-foreground font-medium">Source:</span>
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 h-9 text-xs shadow-2xs">
+                            <span className="text-muted-foreground font-medium">Source</span>
                             <select
                                 value={selectedSource}
                                 onChange={(e) => setSelectedSource(e.target.value)}
-                                className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                                className="bg-transparent font-semibold text-foreground focus:outline-none cursor-pointer pr-1"
                             >
-                                <option value="all">All Sources</option>
+                                <option value="all">All sources</option>
                                 {sources.map((s) => (
                                     <option key={s} value={s}>
                                         {s}
@@ -509,43 +429,119 @@ export default function PipelinePage({
                                 ))}
                             </select>
                         </div>
+
+                        <Button
+                            onClick={() => setIsAddOpen(true)}
+                            className="h-9 px-4 text-xs font-semibold gap-1.5 bg-[#0d9466] hover:bg-[#0a7a54] text-white rounded-lg shadow-xs cursor-pointer"
+                        >
+                            <Plus className="size-3.5" />
+                            Add lead
+                        </Button>
+                    </div>
+                </div>
+
+                {/* 4 KPI Cards Row */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                            <IndianRupee className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground truncate">
+                                Pipeline value
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold text-foreground truncate">
+                                {formatINR(totalPipelineValue)}
+                            </p>
+                        </div>
                     </div>
 
-                    {isFiltering && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-primary/10 border border-primary/20 text-xs">
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-bold text-primary flex items-center gap-1.5">
-                                    <Sparkles className="size-3.5 text-primary" />
-                                    Found {filteredLeads.length} {filteredLeads.length === 1 ? 'matching lead' : 'matching leads'}
-                                </span>
-                                {searchTerm && (
-                                    <span className="text-muted-foreground">
-                                        matching &ldquo;<span className="font-semibold text-foreground">{searchTerm}</span>&rdquo;
-                                    </span>
-                                )}
-                                {selectedSource !== 'all' && (
-                                    <Badge variant="outline" className="text-[10px] h-5 bg-background border-primary/30 text-primary">
-                                        Source: {selectedSource}
-                                    </Badge>
-                                )}
-                                <span className="text-[11px] text-muted-foreground italic">
-                                    (Matching stages moved to the first position)
-                                </span>
-                            </div>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                    setSearchTerm('');
-                                    setSelectedSource('all');
-                                }}
-                                className="h-6 text-[11px] px-2 text-muted-foreground hover:text-foreground hover:bg-background/60"
-                            >
-                                Clear Filter
-                            </Button>
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                            <Briefcase className="size-4" />
                         </div>
-                    )}
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground truncate">
+                                Active deals
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold text-foreground truncate">
+                                {leads.length}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                            <TrendingUp className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground truncate">
+                                Win rate
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold text-foreground truncate">
+                                {winRate}%
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                            <Clock className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground truncate">
+                                Avg. follow-up
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold text-foreground truncate">
+                                {(() => {
+                                    const withFollowup = leads.filter((l) => l.followup_date);
+                                    if (withFollowup.length === 0) return '—';
+                                    const avgDays =
+                                        withFollowup.reduce((acc, l) => {
+                                            const diff = Math.abs(
+                                                (new Date(l.followup_date!).getTime() - Date.now()) /
+                                                    (1000 * 60 * 60 * 24)
+                                            );
+                                            return acc + diff;
+                                        }, 0) / withFollowup.length;
+                                    return `${avgDays.toFixed(1)} days`;
+                                })()}
+                            </p>
+                        </div>
+                    </div>
                 </div>
+
+                {isFiltering && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-primary/10 border border-primary/20 text-xs">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-primary flex items-center gap-1.5">
+                                <Sparkles className="size-3.5 text-primary" />
+                                Found {filteredLeads.length} {filteredLeads.length === 1 ? 'matching lead' : 'matching leads'}
+                            </span>
+                            {searchTerm && (
+                                <span className="text-muted-foreground">
+                                    matching &ldquo;<span className="font-semibold text-foreground">{searchTerm}</span>&rdquo;
+                                </span>
+                            )}
+                            {selectedSource !== 'all' && (
+                                <Badge variant="outline" className="text-[10px] h-5 bg-background border-primary/30 text-primary">
+                                    Source: {selectedSource}
+                                </Badge>
+                            )}
+                        </div>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                                setSearchTerm('');
+                                setSelectedSource('all');
+                            }}
+                            className="h-6 text-[11px] px-2 text-muted-foreground hover:text-foreground hover:bg-background/60"
+                        >
+                            Clear Filter
+                        </Button>
+                    </div>
+                )}
 
                 {/* Kanban Board Container (Horizontal Scroll) */}
                 <div ref={boardRef} className="overflow-x-auto pb-4 pt-1 [scrollbar-width:thin]">
@@ -557,59 +553,67 @@ export default function PipelinePage({
                             const isOver = dragOverStage === stage;
                             const hasMatches = isFiltering && stageLeads.length > 0;
 
+                            const topBorderColor: Record<string, string> = {
+                                New: 'border-t-blue-500',
+                                Contacted: 'border-t-slate-400',
+                                Interested: 'border-t-purple-500',
+                                Qualified: 'border-t-cyan-500',
+                                Proposal: 'border-t-amber-500',
+                                Won: 'border-t-emerald-500',
+                                Lost: 'border-t-rose-500',
+                            };
+
                             return (
                                 <div
                                     key={stage}
                                     onDragOver={(e) => handleDragOver(e, stage)}
                                     onDragLeave={handleDragLeave}
                                     onDrop={(e) => handleDrop(e, stage)}
-                                    className={`flex flex-col flex-1 min-w-[280px] max-w-[320px] rounded-xl border ${
+                                    className={`flex flex-col flex-1 min-w-[270px] max-w-[310px] rounded-xl border border-t-[3px] ${
+                                        topBorderColor[stage] || 'border-t-blue-500'
+                                    } ${
                                         isOver
                                             ? 'border-primary ring-2 ring-primary/30 bg-primary/5'
                                             : hasMatches
-                                            ? 'border-primary/80 ring-2 ring-primary/25 shadow-md bg-card'
-                                            : config.border
-                                    } bg-card/60 backdrop-blur-xs transition-all duration-200 shadow-2xs`}
+                                            ? 'border-primary/80 ring-2 ring-primary/25 shadow-md bg-muted/20'
+                                            : 'border-border/80 bg-muted/20 dark:bg-muted/10'
+                                    } transition-all duration-200`}
                                 >
                                     {/* Column Header */}
-                                    <div className={`p-3 border-b border-border/60 ${hasMatches ? 'bg-primary/10' : 'bg-muted/30'} rounded-t-xl transition-colors`}>
+                                    <div className="px-3.5 pt-3 pb-2">
                                         <div className="flex items-center justify-between">
-                                            <div className="flex items-center gap-2">
-                                                <span className={`size-2.5 rounded-full ${config.bg} ring-2 ring-current ${config.color}`} />
-                                                <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                                                    {stage}
-                                                </h3>
-                                            </div>
-                                            <Badge
-                                                variant={hasMatches ? 'default' : 'secondary'}
-                                                className={`text-[10px] font-bold px-1.5 py-0.5 ${hasMatches ? 'bg-primary text-primary-foreground' : ''}`}
-                                            >
+                                            <h3 className="text-sm font-bold text-foreground">
+                                                {stage}
+                                            </h3>
+                                            <span className="inline-flex items-center justify-center min-w-6 h-5 px-1.5 rounded-full bg-background border border-border/70 text-[11px] font-bold text-foreground">
                                                 {stageLeads.length}
-                                            </Badge>
-                                        </div>
-                                        <div className="mt-1 flex items-baseline justify-between text-[11px] text-muted-foreground font-medium">
-                                            <span>Total Value</span>
-                                            <span className="font-bold text-foreground">
-                                                {formatINR(stageSum)}
                                             </span>
                                         </div>
+                                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                                            Value <span className="font-medium text-foreground/80">{formatINR(stageSum)}</span>
+                                        </p>
                                     </div>
 
                                     {/* Column Cards List */}
-                                    <div className="p-2.5 flex flex-col gap-2.5 min-h-[420px] max-h-[calc(100vh-280px)] overflow-y-auto">
+                                    <div className="p-2.5 flex flex-col gap-2.5 min-h-[160px] max-h-[calc(100vh-280px)] overflow-y-auto">
                                         {stageLeads.length === 0 ? (
-                                            <div className="flex flex-col items-center justify-center h-32 rounded-lg border border-dashed border-border/80 text-muted-foreground/60 p-4 text-center">
-                                                <p className="text-[11px] font-medium">No leads in {stage}</p>
-                                                <p className="text-[10px] mt-0.5">Drag leads here</p>
+                                            <div className="flex items-center justify-center h-24 rounded-lg border border-dashed border-border/80 text-muted-foreground/70 p-4 text-center">
+                                                <p className="text-xs font-medium">Drag a lead here</p>
                                             </div>
                                         ) : (
-                                            stageLeads.map((lead) => {
+                                            stageLeads.map((lead, lIdx) => {
                                                 const initials = lead.contact_name
                                                     .split(' ')
                                                     .map((n) => n[0])
                                                     .join('')
                                                     .toUpperCase()
                                                     .slice(0, 2);
+
+                                                const avatarColors = [
+                                                    'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+                                                    'bg-blue-500/15 text-blue-700 dark:text-blue-400',
+                                                    'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400',
+                                                ];
 
                                                 return (
                                                     <div
@@ -622,22 +626,21 @@ export default function PipelinePage({
                                                         }}
                                                         className={`group relative rounded-xl border ${
                                                             isFiltering
-                                                                ? 'border-primary/60 ring-1 ring-primary/30 bg-primary/[0.03] shadow-sm'
-                                                                : 'border-border bg-card shadow-2xs'
-                                                        } p-3 hover:shadow-md hover:border-primary/60 cursor-pointer active:cursor-grabbing transition-all duration-200 select-none`}
+                                                                ? 'border-primary/60 ring-1 ring-primary/30 bg-card shadow-sm'
+                                                                : 'border-border/80 bg-card shadow-2xs'
+                                                        } p-3.5 hover:shadow-md hover:border-emerald-500/50 cursor-pointer active:cursor-grabbing transition-all duration-200 select-none`}
                                                     >
-                                                        {/* Top Row: Name, Phone & Menu */}
+                                                        {/* Top Row: Avatar, Name, Phone & Menu */}
                                                         <div className="flex items-start justify-between gap-2">
-                                                            <div className="flex items-center gap-2">
-                                                                <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-[11px] font-bold">
+                                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                                <div className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold ${avatarColors[lIdx % avatarColors.length]}`}>
                                                                     {initials || 'U'}
                                                                 </div>
-                                                                <div>
-                                                                    <p className="text-xs font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1">
+                                                                <div className="min-w-0">
+                                                                    <p className="text-xs font-bold text-foreground group-hover:text-[#0d9466] transition-colors truncate">
                                                                         {lead.contact_name}
                                                                     </p>
-                                                                    <p className="text-[11px] text-muted-foreground font-mono flex items-center gap-1">
-                                                                        <Phone className="size-2.5" />
+                                                                    <p className="text-[11px] text-muted-foreground truncate">
                                                                         {lead.contact_phone}
                                                                     </p>
                                                                 </div>
@@ -649,7 +652,7 @@ export default function PipelinePage({
                                                                         <Button
                                                                             variant="ghost"
                                                                             size="icon"
-                                                                            className="size-6 text-muted-foreground hover:text-foreground"
+                                                                            className="size-6 text-muted-foreground hover:text-foreground opacity-60 group-hover:opacity-100"
                                                                         >
                                                                             <MoreVertical className="size-3.5" />
                                                                         </Button>
@@ -699,29 +702,32 @@ export default function PipelinePage({
                                                             </div>
                                                         </div>
 
-                                                        {/* Deal Value & Source */}
-                                                        <div className="mt-2.5 flex items-center justify-between border-t border-border/50 pt-2">
-                                                            <div className="flex items-center gap-1">
-                                                                <IndianRupee className="size-3 text-emerald-600" />
-                                                                <span className="text-xs font-black text-emerald-700 dark:text-emerald-400">
-                                                                    {formatINR(lead.deal_value)}
-                                                                </span>
-                                                            </div>
-                                                            <span className="text-[10px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                                                                {lead.lead_source}
+                                                        {/* Middle Row: Deal Value & Source Pill */}
+                                                        <div className="mt-3 flex items-center justify-between gap-2">
+                                                            <span className="text-xs font-bold text-foreground">
+                                                                {lead.deal_value > 0 ? formatINR(lead.deal_value) : 'Add value'}
+                                                            </span>
+                                                            <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-md truncate max-w-[110px]">
+                                                                {lead.lead_source || 'WhatsApp'}
                                                             </span>
                                                         </div>
 
-                                                        {/* Follow-up Badge & Quick Chat */}
-                                                        <div className="mt-2 flex items-center justify-between gap-1 pt-1.5 border-t border-border/40">
-                                                            <div className="flex items-center gap-1">
-                                                                {getFollowupBadge(lead.followup_date)}
+                                                        {/* Bottom Row: Follow-up & Chat Link */}
+                                                        <div className="mt-2.5 flex items-center justify-between gap-1 pt-2 border-t border-border/50">
+                                                            <div className="flex items-center gap-1 min-w-0">
+                                                                {lead.followup_date ? (
+                                                                    getFollowupBadge(lead.followup_date)
+                                                                ) : (
+                                                                    <span className="text-[11px] text-muted-foreground truncate">
+                                                                        Follow up: not set
+                                                                    </span>
+                                                                )}
                                                             </div>
 
                                                             <Link
                                                                 href={`/inbox?phone=${encodeURIComponent(lead.contact_phone)}`}
                                                                 onClick={(e) => e.stopPropagation()}
-                                                                className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1"
+                                                                className="text-[11px] font-semibold text-[#0d9466] hover:underline flex items-center gap-1 shrink-0"
                                                             >
                                                                 Chat
                                                                 <ArrowRight className="size-2.5" />

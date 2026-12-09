@@ -620,7 +620,7 @@ export default function ContactsList({
                             onClick={() => setIsManageLabelsOpen(true)}
                         >
                             <Tag className="size-3.5" />
-                            Manage Labels
+                            Manage Tags
                         </Button>
                         <Button
                             variant="outline"
@@ -651,19 +651,9 @@ export default function ContactsList({
                     </div>
                 </div>
 
-                {/* Filter & Search Bar */}
+                {/* Filter & Count Bar */}
                 <div className="space-y-2.5">
-                    <div className="flex items-center gap-3">
-                        <div className="relative flex-1 max-w-md">
-                            <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-                            <input
-                                type="text"
-                                placeholder="Search contacts by name, city, tag, or +91 number..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full rounded-md border border-input bg-background pl-9 pr-3 py-2 text-xs focus:outline-none"
-                            />
-                        </div>
+                    <div className="flex items-center justify-between gap-3">
                         <Badge variant="secondary" className="text-xs">
                             {totalMatching} Contacts
                         </Badge>
@@ -673,7 +663,7 @@ export default function ContactsList({
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                         <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1 mr-1">
                             <Filter className="size-3 text-indigo-500" />
-                            Filter by Label:
+                            Filter by Tag:
                         </span>
 
                         <button
@@ -682,7 +672,7 @@ export default function ContactsList({
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 border border-dashed border-indigo-500/40 cursor-pointer transition-colors"
                         >
                             <Plus className="size-3" />
-                            Add Label
+                            Add Tag
                         </button>
 
                         <button
@@ -774,7 +764,7 @@ export default function ContactsList({
                                     <tr>
                                         <th className="p-3.5">Name</th>
                                         <th className="p-3.5">WhatsApp Number</th>
-                                        <th className="p-3.5">Labels / Tags</th>
+                                        <th className="p-3.5">Tags</th>
                                         <th className="p-3.5">Email</th>
                                         <th className="p-3.5">City</th>
                                         <th className="p-3.5">Lead Stage</th>
@@ -972,7 +962,7 @@ export default function ContactsList({
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs font-semibold flex items-center gap-1.5">
                                         <Tag className="size-3.5 text-indigo-600" />
-                                        <span>Label / Tags</span>
+                                        <span>Tags</span>
                                     </label>
                                     <button
                                         type="button"
@@ -980,7 +970,7 @@ export default function ContactsList({
                                         className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5 cursor-pointer"
                                     >
                                         <Plus className="size-3" />
-                                        Manage Labels
+                                        Manage Tags
                                     </button>
                                 </div>
 
@@ -1001,13 +991,13 @@ export default function ContactsList({
                                     }}
                                     className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                                 >
-                                    <option value="">-- Select Label / Tag --</option>
+                                    <option value="">-- Select Tag --</option>
                                     {availableLabels.map((lbl) => (
                                         <option key={lbl} value={lbl}>
                                             {lbl}
                                         </option>
                                     ))}
-                                    <option value="__CREATE_NEW__">+ Create / Manage Labels...</option>
+                                    <option value="__CREATE_NEW__">+ Create / Manage Tags...</option>
                                 </select>
 
                                 {/* Selected Label Chips */}
@@ -1039,7 +1029,7 @@ export default function ContactsList({
                                         })}
                                     </div>
                                 ) : (
-                                    <p className="text-[10px] text-muted-foreground">Select a label from dropdown above or click quick tags below.</p>
+                                    <p className="text-[10px] text-muted-foreground">Select a tag from dropdown above or click quick tags below.</p>
                                 )}
 
                                 {/* Quick Suggestions */}
@@ -1248,7 +1238,7 @@ export default function ContactsList({
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs font-semibold flex items-center gap-1.5">
                                         <Tag className="size-3.5 text-indigo-600" />
-                                        <span>Label / Tags</span>
+                                        <span>Tags</span>
                                     </label>
                                     <button
                                         type="button"
@@ -1256,7 +1246,7 @@ export default function ContactsList({
                                         className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-0.5 cursor-pointer"
                                     >
                                         <Plus className="size-3" />
-                                        Manage Labels
+                                        Manage Tags
                                     </button>
                                 </div>
 
@@ -1277,13 +1267,13 @@ export default function ContactsList({
                                     }}
                                     className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                                 >
-                                    <option value="">-- Select Label / Tag --</option>
+                                    <option value="">-- Select Tag --</option>
                                     {availableLabels.map((lbl) => (
                                         <option key={lbl} value={lbl}>
                                             {lbl}
                                         </option>
                                     ))}
-                                    <option value="__CREATE_NEW__">+ Create / Manage Labels...</option>
+                                    <option value="__CREATE_NEW__">+ Create / Manage Tags...</option>
                                 </select>
 
                                 {/* Selected Label Chips */}
@@ -1315,7 +1305,7 @@ export default function ContactsList({
                                         })}
                                     </div>
                                 ) : (
-                                    <p className="text-[10px] text-muted-foreground">Select a label from dropdown above or click quick tags below.</p>
+                                    <p className="text-[10px] text-muted-foreground">Select a tag from dropdown above or click quick tags below.</p>
                                 )}
 
                                 {/* Quick Suggestions */}
@@ -1578,7 +1568,7 @@ export default function ContactsList({
                     <DialogHeader className="px-4 py-3 border-b border-border/70 shrink-0 pr-10 text-left">
                         <DialogTitle className="text-sm font-bold flex items-center gap-2 leading-none">
                             <Tag className="size-4 text-indigo-600 shrink-0" />
-                            <span>Manage Contact Labels</span>
+                            <span>Manage Contact Tags</span>
                         </DialogTitle>
                         <DialogDescription className="text-xs text-muted-foreground mt-1">
                             Create and organize custom tags for your contacts.
@@ -1591,7 +1581,7 @@ export default function ContactsList({
                             <input
                                 type="text"
                                 required
-                                placeholder="New label name..."
+                                placeholder="New tag name..."
                                 value={newLabelInput}
                                 onChange={(e) => setNewLabelInput(e.target.value)}
                                 className="flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -1602,20 +1592,20 @@ export default function ContactsList({
                                 disabled={isSavingLabel || !newLabelInput.trim()}
                                 className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3.5 h-8 shrink-0 font-medium"
                             >
-                                {isSavingLabel ? 'Adding...' : 'Add Label'}
+                                {isSavingLabel ? 'Adding...' : 'Add Tag'}
                             </Button>
                         </form>
 
                         {/* List of existing master labels */}
                         <div className="space-y-1.5">
                             <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-0.5">
-                                <span>Available Labels</span>
+                                <span>Available Tags</span>
                                 <span>({availableLabels.length})</span>
                             </div>
 
                             {availableLabels.length === 0 ? (
                                 <p className="text-xs text-muted-foreground text-center py-4 border border-dashed border-border/70 rounded-lg">
-                                    No labels created yet.
+                                    No tags created yet.
                                 </p>
                             ) : (
                                 <div className="divide-y divide-border/60 rounded-lg border border-border/70 bg-card overflow-hidden max-h-52 overflow-y-auto">
@@ -1640,7 +1630,7 @@ export default function ContactsList({
                                                     type="button"
                                                     onClick={() => handleDeleteMasterLabel(lbl)}
                                                     className="text-muted-foreground hover:text-red-600 p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
-                                                    title={`Delete label "${lbl}"`}
+                                                    title={`Delete tag "${lbl}"`}
                                                 >
                                                     <Trash2 className="size-3.5" />
                                                 </button>
