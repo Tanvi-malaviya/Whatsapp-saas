@@ -650,30 +650,28 @@ export default function BotFlows({ flows = [] }: Props) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowHowItWorksModal(true)}
+                            className="text-xs gap-1.5 border-border/80 h-9 px-3.5 rounded-lg cursor-pointer"
+                        >
+                            How it works
+                        </Button>
                         {flowList.length > 0 && (
                             <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={handleClearAllFlows}
-                                className="text-xs gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10 h-9"
+                                className="text-xs gap-1.5 border-border/80 text-destructive hover:bg-destructive/10 h-9 px-3.5 rounded-lg cursor-pointer"
                             >
-                                <Trash2 className="size-3.5" />
-                                Clear All Flows
+                                Clear all flows
                             </Button>
                         )}
                         <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setShowHowItWorksModal(true)}
-                            className="text-xs gap-1.5 border-border h-9"
-                        >
-                            <HelpCircle className="size-3.5 text-blue-600" />
-                            How It Works
-                        </Button>
-                        <Button
                             size="sm"
                             onClick={openCreateModal}
-                            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs gap-1.5 shadow-sm font-semibold h-9 px-4 rounded-lg"
+                            className="bg-[#0d9466] hover:bg-[#0a7a54] text-white text-xs gap-1.5 shadow-xs font-semibold h-9 px-4 rounded-lg cursor-pointer"
                         >
                             <Plus className="size-3.5" />
                             Create flow
@@ -1065,7 +1063,7 @@ export default function BotFlows({ flows = [] }: Props) {
                                         </Button>
                                     </div>
 
-                                    <div className="p-3 bg-[#efeae2]/40 dark:bg-[#0c1317] space-y-3">
+                                    <div className="p-3.5 bg-[#0b141a] space-y-3 rounded-b-xl">
                                         <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
                                             {previewChat.map((m, idx) => (
                                                 <div
@@ -1077,8 +1075,8 @@ export default function BotFlows({ flows = [] }: Props) {
                                                     <div
                                                         className={`max-w-[85%] rounded-lg p-2.5 text-xs shadow-2xs whitespace-pre-wrap leading-relaxed ${
                                                             m.sender === 'user'
-                                                                ? 'bg-[#d9fdd3] text-gray-900 dark:bg-[#005c4b] dark:text-gray-100 rounded-tr-none'
-                                                                : 'bg-white text-gray-900 dark:bg-[#202c33] dark:text-gray-100 rounded-tl-none border border-black/5'
+                                                                ? 'bg-[#005c4b] text-white rounded-tr-none'
+                                                                : 'bg-[#202c33] text-slate-100 rounded-tl-none border border-white/5'
                                                         }`}
                                                     >
                                                         {m.text}
@@ -1092,7 +1090,7 @@ export default function BotFlows({ flows = [] }: Props) {
                                                                     key={opt.id}
                                                                     type="button"
                                                                     onClick={() => handleSimulatorSend(opt.id)}
-                                                                    className="px-2.5 py-1 rounded-full bg-white dark:bg-[#202c33] border border-[#47b672]/40 text-[#28804c] dark:text-[#52c480] text-[11px] font-medium shadow-2xs hover:bg-[#47b672]/10 transition-colors flex items-center gap-1"
+                                                                    className="px-2.5 py-1 rounded-full bg-[#202c33] border border-emerald-500/40 text-emerald-400 text-[11px] font-medium shadow-2xs hover:bg-emerald-500/15 transition-colors flex items-center gap-1"
                                                                 >
                                                                     <span className="font-bold">{opt.id}.</span> {opt.label}
                                                                 </button>

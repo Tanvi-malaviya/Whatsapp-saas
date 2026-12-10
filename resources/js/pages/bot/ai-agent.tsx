@@ -156,26 +156,33 @@ export default function AIAgent({ settings = {}, initialDocs = [], providerReady
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
+                        <span className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium ${
+                            agentEnabled
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-muted text-muted-foreground'
+                        }`}>
+                            {agentEnabled ? 'Agent active' : 'Agent paused'}
+                        </span>
                         {hasSaved && (
                             <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={handleClearAll}
                                 disabled={isSaving}
-                                className="text-xs h-9 gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10"
+                                className="text-xs h-9 gap-1.5 border-border/80 text-destructive hover:bg-destructive/10 rounded-lg cursor-pointer"
                             >
                                 <Trash2 className="size-3.5" />
-                                Clear All Data
+                                Clear
                             </Button>
                         )}
                         <Button
                             size="sm"
                             onClick={handleSave}
                             disabled={isSaving}
-                            className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-9 gap-1.5 shadow-sm px-3.5"
+                            className="bg-[#0d9466] hover:bg-[#0a7a54] text-white text-xs h-9 gap-1.5 shadow-xs px-4 rounded-lg font-semibold cursor-pointer"
                         >
                             <Save className="size-3.5" />
-                            Save Agent
+                            {agentEnabled ? 'Save agent' : 'Turn agent on'}
                         </Button>
                     </div>
                 </div>

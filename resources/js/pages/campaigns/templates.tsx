@@ -461,25 +461,21 @@ export default function MessageTemplates({
             )}
 
             <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6 min-w-0">
-                {/* Compact Action Toolbar */}
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-border/60 pb-3.5">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <Badge
-                            variant="outline"
-                            className="text-xs bg-[#47b672]/10 text-[#28804c] dark:text-[#52c480] border-[#47b672]/30"
-                        >
-                            {templates.length} Real Meta Templates
-                        </Badge>
-                        <p className="text-xs sm:text-sm text-muted-foreground">
-                            Official Meta WhatsApp Cloud API templates verified for broadcast campaigns and automated customer alerts.
+                {/* Page Header */}
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                            Message templates
+                        </h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            Pre-approved messages for broadcasts and for chats older than 24 hours.
                         </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {channels.length > 0 && (
-                            <div className="flex items-center gap-1.5 bg-card border border-border px-2.5 h-9 rounded-lg text-xs shadow-2xs">
-                                <Smartphone className="size-3.5 text-[#47b672]" />
-                                <span className="text-[11px] text-muted-foreground font-medium">Number:</span>
+                            <div className="flex items-center gap-1.5 bg-card border border-border/80 px-2.5 h-9 rounded-lg text-xs shadow-2xs">
+                                <Smartphone className="size-3.5 text-[#0d9466]" />
                                 <select
                                     value={channel?.id || ''}
                                     onChange={(e) => router.get('/templates', { channel_id: e.target.value }, { preserveState: false })}
@@ -488,7 +484,7 @@ export default function MessageTemplates({
                                 >
                                     {channels.map((c) => (
                                         <option key={c.id} value={c.id}>
-                                            {c.name} {c.phoneNumber ? `(${c.phoneNumber})` : ''} {c.isDefault ? '★ Default' : ''}
+                                            {c.name} {c.phoneNumber ? `(${c.phoneNumber})` : ''}
                                         </option>
                                     ))}
                                 </select>
@@ -500,10 +496,10 @@ export default function MessageTemplates({
                             size="sm"
                             disabled={isSyncing}
                             onClick={handleSyncMeta}
-                            className="text-xs h-9 border-border hover:bg-muted gap-1.5"
+                            className="text-xs h-9 px-3.5 rounded-lg border-border/80 hover:bg-muted gap-1.5 cursor-pointer"
                             title="Re-fetch templates from Meta Graph API"
                         >
-                            <RefreshCw className={`size-3.5 ${isSyncing ? 'animate-spin text-[#47b672]' : ''}`} />
+                            <RefreshCw className={`size-3.5 ${isSyncing ? 'animate-spin text-[#0d9466]' : ''}`} />
                             <span>{isSyncing ? 'Syncing...' : 'Sync with Meta'}</span>
                         </Button>
 
@@ -513,55 +509,48 @@ export default function MessageTemplates({
                                 setSubmitError(null);
                                 setIsCreateOpen(true);
                             }}
-                            className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs h-8 gap-1.5 shadow-2xs"
+                            className="bg-[#0d9466] hover:bg-[#0a7a54] text-white text-xs font-semibold h-9 px-4 rounded-lg gap-1.5 shadow-xs cursor-pointer"
                         >
                             <Plus className="size-3.5" />
-                            <span>Create Template</span>
+                            <span>Create template</span>
                         </Button>
                     </div>
                 </div>
 
-                {/* Filters & Search Toolbar */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border/70 rounded-xl p-3">
-                    <div className="flex items-center gap-2 flex-wrap">
-                        {['ALL', 'UTILITY', 'MARKETING', 'AUTHENTICATION'].map((cat) => (
-                            <Button
-                                key={cat}
-                                size="sm"
-                                variant={categoryFilter === cat ? 'default' : 'ghost'}
-                                onClick={() => setCategoryFilter(cat)}
-                                className={`text-xs h-7 px-3 rounded-md font-medium ${
-                                    categoryFilter === cat
-                                        ? 'bg-[#47b672] hover:bg-[#3ca062] text-white'
+                {/* Filter Tabs & Status Summary */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="inline-flex items-center gap-1 bg-muted/60 p-1 rounded-lg self-start">
+                        {[
+                            { id: 'ALL', label: 'All' },
+                            { id: 'MARKETING', label: 'Marketing' },
+                            { id: 'UTILITY', label: 'Utility' },
+                            { id: 'AUTHENTICATION', label: 'Authentication' },
+                        ].map((cat) => (
+                            <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => setCategoryFilter(cat.id)}
+                                className={`text-xs px-3 py-1.5 rounded-md font-medium transition-all cursor-pointer ${
+                                    categoryFilter === cat.id
+                                        ? 'bg-background text-foreground shadow-2xs font-semibold'
                                         : 'text-muted-foreground hover:text-foreground'
                                 }`}
                             >
-                                {cat === 'ALL' ? 'All Categories' : cat}
-                            </Button>
+                                {cat.label}
+                            </button>
                         ))}
-
-                        <div className="h-4 w-px bg-border/60 mx-1 hidden sm:block" />
-
-                        <select
-                            value={languageFilter}
-                            onChange={(e) => setLanguageFilter(e.target.value)}
-                            className="h-7 text-xs rounded-md border border-border/80 bg-background px-2 text-muted-foreground focus:outline-none"
-                        >
-                            <option value="ALL">All Languages</option>
-                            <option value="en_US">English (en_US)</option>
-                            <option value="gu">Gujarati (gu)</option>
-                            <option value="hi">Hindi (hi)</option>
-                        </select>
                     </div>
 
-                    <div className="relative w-full sm:w-72">
-                        <Search className="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
-                        <Input
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search by name, message text..."
-                            className="pl-8 text-xs h-7"
-                        />
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <span className="inline-flex items-center rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2.5 py-1 text-[11px] font-semibold">
+                            Approved {templates.filter((t) => t.status === 'APPROVED').length}
+                        </span>
+                        <span className="inline-flex items-center rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2.5 py-1 text-[11px] font-semibold">
+                            In review {templates.filter((t) => t.status === 'PENDING' || t.status === 'IN_REVIEW').length}
+                        </span>
+                        <span className="inline-flex items-center rounded-md bg-muted text-muted-foreground px-2.5 py-1 text-[11px] font-semibold">
+                            Rejected {templates.filter((t) => t.status === 'REJECTED').length}
+                        </span>
                     </div>
                 </div>
 

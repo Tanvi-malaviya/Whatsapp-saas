@@ -221,23 +221,30 @@ class CampaignController extends Controller
             ->orderByDesc('created_at')
             ->take(50)
             ->get()
-            ->map(fn ($c) => [
-                'id' => (string) $c->id,
-                'channelId' => (string) $c->channel_id,
-                'name' => $c->name,
-                'templateName' => $c->template_name,
-                'templateLanguage' => $c->template_language,
-                'recipientsCount' => $c->recipients_count,
-                'successCount' => $c->success_count,
-                'failedCount' => $c->failed_count,
-                'costPaise' => $c->cost_paise,
-                'costFormatted' => '₹'.number_format($c->cost_paise / 100, 2),
-                'category' => $c->category,
-                'isPaused' => (bool) $c->is_paused,
-                'status' => $c->status,
-                'scheduledAt' => $c->scheduled_at?->toIso8601String(),
-                'date' => $c->created_at ? $c->created_at->timezone('Asia/Kolkata')->format('M d, Y h:i A') : 'Just now',
-            ])
+            ->map(function ($c) {
+                $total = (int) $c->recipients_count;
+                $failed = (int) $c->failed_count;
+                $perMsgCost = $total > 0 ? ($c->cost_paise / $total) : 0;
+                $effectiveCostPaise = (int) round($perMsgCost * max(0, $total - $failed));
+
+                return [
+                    'id' => (string) $c->id,
+                    'channelId' => (string) $c->channel_id,
+                    'name' => $c->name,
+                    'templateName' => $c->template_name,
+                    'templateLanguage' => $c->template_language,
+                    'recipientsCount' => $c->recipients_count,
+                    'successCount' => $c->success_count,
+                    'failedCount' => $c->failed_count,
+                    'costPaise' => $effectiveCostPaise,
+                    'costFormatted' => '₹'.number_format($effectiveCostPaise / 100, 2),
+                    'category' => $c->category,
+                    'isPaused' => (bool) $c->is_paused,
+                    'status' => $c->status,
+                    'scheduledAt' => $c->scheduled_at?->toIso8601String(),
+                    'date' => $c->created_at ? $c->created_at->timezone('Asia/Kolkata')->format('M d, Y h:i A') : 'Just now',
+                ];
+            })
             ->values()
             ->all();
 
@@ -796,14 +803,18 @@ class CampaignController extends Controller
             ->whereHas('conversation', fn ($q) => $q->where('organization_id', $org->id)->whereIn('contact_phone', $recipientPhones))
             ->count();
 
+        $perMsgCost = $totalSelected > 0 ? ($campaign->cost_paise / $totalSelected) : 0;
+        $billableCount = max(0, $totalSelected - $failed - $cancelled);
+        $effectiveCostPaise = (int) round($perMsgCost * $billableCount);
+
         $campaignData = [
             'id' => $campaign->id,
             'name' => $campaign->name,
             'template_name' => $campaign->template_name,
             'template_language' => $campaign->template_language,
             'category' => $campaign->category,
-            'cost_paise' => $campaign->cost_paise,
-            'cost_formatted' => '₹'.number_format($campaign->cost_paise / 100, 2),
+            'cost_paise' => $effectiveCostPaise,
+            'cost_formatted' => '₹'.number_format($effectiveCostPaise / 100, 2),
             'status' => $campaign->status,
             'is_paused' => (bool) $campaign->is_paused,
             'created_at' => $campaign->created_at->format('d M Y, h:i A'),
