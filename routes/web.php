@@ -3,7 +3,9 @@
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return auth()->check() ? redirect(\App\Services\PanelNavigation::home(auth()->user())) : redirect()->route('login');
+    return auth()->check()
+        ? redirect(\App\Services\PanelNavigation::home(auth()->user()))
+        : view('landing');
 })->name('home');
 Route::inertia('/privacy', 'privacy')->name('privacy');
 Route::inertia('/terms', 'terms')->name('terms');
