@@ -57,9 +57,16 @@ class AutomationController extends Controller
         return response()->json(['success' => true]);
     }
 
-    public function agent()
+    public function agent(Request $request)
     {
-        $settings = TenantContext::get()->metadata['ai_agent'] ?? [];
+        $org = TenantContext::get();
+        $channels = \App\Modules\MetaConnection\Models\WhatsappChannel::where('organization_id', $org->id)
+            ->orderByDesc('is_default')
+            ->get(['id', 'name', 'phone_number', 'is_default']);
+
+        $selectedChannelId = (string) ($request->query('channel_id') ?: ($channels->first()?->id ?? ''));
+        $channelSettings = $selectedChannelId ? ($org->metadata['ai_agent_channels'][$selectedChannelId] ?? null) : null;
+        $settings = $channelSettings ?? ($org->metadata['ai_agent'] ?? []);
         $docs = $this->documents();
 
         return Inertia::render('bot/ai-agent', [
@@ -67,17 +74,26 @@ class AutomationController extends Controller
             'providerReady' => (bool) app(AiAgentService::class)->defaultKey(),
             'initialDocs' => $docs,
             'hasSavedData' => ! empty($settings) || $docs->isNotEmpty(),
+            'channels' => $channels,
+            'selectedChannelId' => $selectedChannelId,
         ]);
     }
 
-    public function clearAgent()
+    public function clearAgent(Request $request)
     {
-        DB::transaction(function () {
+        $channelId = (string) $request->input('channel_id', '');
+        DB::transaction(function () use ($channelId) {
             $org = TenantContext::get()->newQuery()->whereKey(TenantContext::id())->lockForUpdate()->firstOrFail();
             $meta = $org->metadata ?? [];
-            unset($meta['ai_agent']);
+            if ($channelId !== '' && isset($meta['ai_agent_channels'][$channelId])) {
+                unset($meta['ai_agent_channels'][$channelId]);
+            } else {
+                unset($meta['ai_agent']);
+            }
             $org->update(['metadata' => $meta]);
-            KnowledgeDocument::where('organization_id', $org->id)->delete();
+            if ($channelId === '') {
+                KnowledgeDocument::where('organization_id', $org->id)->delete();
+            }
         });
 
         return response()->json(['success' => true]);
@@ -89,6 +105,7 @@ class AutomationController extends Controller
     public function saveAgent(Request $request)
     {
         $data = $request->validate([
+            'channel_id' => 'nullable|string|max:100',
             'enabled' => 'required|boolean',
             'provider' => 'nullable|string|in:openai,anthropic,gemini,groq',
             'api_key' => 'nullable|string|max:1000',
@@ -98,9 +115,17 @@ class AutomationController extends Controller
             'temperature' => 'required|numeric|between:0,2'
         ]);
 
+        $channelId = (string) ($data['channel_id'] ?? '');
+        unset($data['channel_id']);
+
         $org = TenantContext::get();
         $meta = $org->metadata ?? [];
-        $meta['ai_agent'] = $data;
+        if ($channelId !== '') {
+            $meta['ai_agent_channels'] = $meta['ai_agent_channels'] ?? [];
+            $meta['ai_agent_channels'][$channelId] = $data;
+        } else {
+            $meta['ai_agent'] = $data;
+        }
         $org->update(['metadata' => $meta]);
         return response()->json(['success' => true]);
     }

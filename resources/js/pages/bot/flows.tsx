@@ -221,6 +221,7 @@ export default function BotFlows({ flows = [] }: Props) {
     const [searchQuery, setSearchQuery] = useState('');
     const [toastMessage, setToastMessage] = useState<string | null>(null);
     const [showHowItWorksModal, setShowHowItWorksModal] = useState(false);
+    const [showStarterTemplates, setShowStarterTemplates] = useState(false);
 
     // Keep state synchronized with props
     useEffect(() => {
@@ -679,42 +680,72 @@ export default function BotFlows({ flows = [] }: Props) {
                     </div>
                 </div>
 
-                {/* 3-Step Quick Help Guide */}
-                <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-2xs">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div className="flex items-start gap-3">
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold text-xs">1</span>
-                            <div>
-                                <p className="text-xs font-bold text-foreground">Customer types a word</p>
-                                <p className="text-[11px] text-muted-foreground mt-0.5">For example &quot;hi&quot;, &quot;menu&quot;, &quot;price&quot; or &quot;order&quot;.</p>
-                            </div>
+                {/* 4 Clean Stat Cards */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs">
+                        <div className="size-10 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <Layers className="size-4" />
                         </div>
-                        <div className="flex items-start gap-3">
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold text-xs">2</span>
-                            <div>
-                                <p className="text-xs font-bold text-foreground">Bot sends a menu</p>
-                                <p className="text-[11px] text-muted-foreground mt-0.5">Your greeting with numbered options 1, 2, 3.</p>
-                            </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground truncate">Flows</p>
+                            <p className="text-lg font-bold text-foreground tabular-nums">{flowList.length}</p>
                         </div>
-                        <div className="flex items-start gap-3">
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white font-bold text-xs">3</span>
-                            <div>
-                                <p className="text-xs font-bold text-foreground">Instant answer or a human</p>
-                                <p className="text-[11px] text-muted-foreground mt-0.5">They reply with a number and get an answer — or your team.</p>
-                            </div>
+                    </div>
+
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs">
+                        <div className="size-10 rounded-lg bg-emerald-500/10 text-[#0d9466] flex items-center justify-center shrink-0">
+                            <Zap className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground truncate">Running now</p>
+                            <p className="text-lg font-bold text-foreground tabular-nums">{activeCount}</p>
+                        </div>
+                    </div>
+
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs">
+                        <div className="size-10 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                            <Bot className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground truncate">Chats handled</p>
+                            <p className="text-lg font-bold text-foreground tabular-nums">{totalExecutions}</p>
+                        </div>
+                    </div>
+
+                    <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 flex items-center gap-3 shadow-2xs">
+                        <div className="size-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                            <Layers className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-muted-foreground truncate">Ready templates</p>
+                            <p className="text-lg font-bold text-foreground tabular-nums">4</p>
                         </div>
                     </div>
                 </div>
 
-                {/* 1-Click Starter Template Library */}
-                <div className="space-y-2">
-                    <div className="flex items-center justify-between px-0.5">
-                        <span className="text-sm font-bold text-foreground">
-                            Start from a ready flow
-                        </span>
-                        <span className="text-xs text-muted-foreground">One click — then edit the words</span>
+                {/* Start from a ready flow */}
+
+                {/* 1-Click Starter Template Library (Collapsible) */}
+                <div className="rounded-xl border border-border/80 bg-card p-3.5 sm:p-4 shadow-2xs space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                        <div>
+                            <h3 className="text-xs sm:text-sm font-bold text-foreground">
+                                Start from a ready flow
+                            </h3>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                                {STARTER_TEMPLATES.length} templates · one click, then edit the words
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setShowStarterTemplates((prev) => !prev)}
+                            className="rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-400 px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                        >
+                            {showStarterTemplates ? 'Hide templates' : 'Show templates'}
+                        </button>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {showStarterTemplates && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
                         {STARTER_TEMPLATES.map((tmpl) => (
                             <Card
                                 key={tmpl.id}
@@ -748,59 +779,7 @@ export default function BotFlows({ flows = [] }: Props) {
                             </Card>
                         ))}
                     </div>
-                </div>
-
-                {/* 3 Compact Stat Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-border/80 bg-card shadow-2xs">
-                        <div className="space-y-0.5">
-                            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                                Total Flows
-                            </span>
-                            <div className="flex items-baseline gap-1.5">
-                                <span className="text-base font-bold text-foreground">{flowList.length}</span>
-                                <span className="text-[10px] text-muted-foreground">flows</span>
-                            </div>
-                        </div>
-                        <div className="size-7 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                            <Layers className="size-3.5" />
-                        </div>
-                    </div>
-
-                    <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-border/80 bg-card shadow-2xs">
-                        <div className="space-y-0.5">
-                            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                                Active Automations
-                            </span>
-                            <div className="flex items-baseline gap-1.5">
-                                <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">
-                                    {activeCount}
-                                </span>
-                                <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 flex items-center gap-1 font-medium">
-                                    <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" />
-                                    Running
-                                </span>
-                            </div>
-                        </div>
-                        <div className="size-7 rounded-md bg-emerald-500/10 text-[#47b672] flex items-center justify-center shrink-0">
-                            <Zap className="size-3.5" />
-                        </div>
-                    </div>
-
-                    <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-border/80 bg-card shadow-2xs">
-                        <div className="space-y-0.5">
-                            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                                Total Executions
-                            </span>
-                            <div className="flex items-baseline gap-1.5">
-                                <span className="text-base font-bold text-foreground">{totalExecutions}</span>
-                                <span className="text-[10px] text-muted-foreground">inquiries handled</span>
-                            </div>
-                        </div>
-                        <div className="size-7 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                            <Bot className="size-3.5" />
-                        </div>
-                    </div>
+                    )}
                 </div>
 
                 {/* Main 12-Column Content */}

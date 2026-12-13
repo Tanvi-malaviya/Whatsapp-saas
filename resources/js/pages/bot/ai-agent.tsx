@@ -36,7 +36,21 @@ export type KnowledgeDoc = {
 const DEFAULT_SYSTEM_PROMPT =
     "You are Sathwara InfoTech's Official AI Assistant. You help customers with software solutions, WhatsApp API automation, and business inquiries.\n\nSpeak politely and warmly. Reply in the same language the customer uses (English, Gujarati, or Hindi).\n\nIf the customer asks for a custom quotation or human support, politely offer to connect them with our team.";
 
-export default function AIAgent({ settings = {}, initialDocs = [], providerReady = false, hasSavedData = false }: { settings?: any; initialDocs?: KnowledgeDoc[]; providerReady?: boolean; hasSavedData?: boolean }) {
+export default function AIAgent({
+    settings = {},
+    initialDocs = [],
+    providerReady = false,
+    hasSavedData = false,
+    channels = [],
+    selectedChannelId = '',
+}: {
+    settings?: any;
+    initialDocs?: KnowledgeDoc[];
+    providerReady?: boolean;
+    hasSavedData?: boolean;
+    channels?: Array<{ id: string; name: string; phone_number?: string; is_default?: boolean }>;
+    selectedChannelId?: string;
+}) {
     const [hasSaved, setHasSaved] = useState<boolean>(hasSavedData);
     const [agentEnabled, setAgentEnabled] = useState<boolean>(settings.enabled ?? false);
     const [provider, setProvider] = useState<'openai' | 'anthropic' | 'gemini' | 'groq'>(settings.provider ?? 'openai');
@@ -64,6 +78,7 @@ export default function AIAgent({ settings = {}, initialDocs = [], providerReady
         setIsSaving(true);
         try {
             await api('/ai-agent', 'POST', {
+                channel_id: selectedChannelId || undefined,
                 enabled: agentEnabled,
                 provider,
                 api_key: customerApiKey,
@@ -84,7 +99,9 @@ export default function AIAgent({ settings = {}, initialDocs = [], providerReady
         if (!confirm('Clear all saved AI Agent settings and uploaded knowledge documents?')) return;
         setIsSaving(true);
         try {
-            await api('/ai-agent/clear', 'POST');
+            await api('/ai-agent/clear', 'POST', {
+                channel_id: selectedChannelId || undefined,
+            });
             setAgentEnabled(false);
             setProvider('openai');
             setCustomerApiKey('');
@@ -155,7 +172,21 @@ export default function AIAgent({ settings = {}, initialDocs = [], providerReady
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {channels.length > 0 && (
+                            <select
+                                aria-label="Select WhatsApp number"
+                                value={selectedChannelId}
+                                onChange={(e) => router.get('/ai-agent', { channel_id: e.target.value }, { preserveState: false })}
+                                className="h-9 rounded-lg border border-border/80 bg-card px-2.5 text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
+                            >
+                                {channels.map((ch) => (
+                                    <option key={ch.id} value={ch.id}>
+                                        {ch.name} {ch.phone_number ? `(${ch.phone_number})` : ''}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                         <span className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium ${
                             agentEnabled
                                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
