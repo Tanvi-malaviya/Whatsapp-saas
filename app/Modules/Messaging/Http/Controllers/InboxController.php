@@ -160,7 +160,10 @@ class InboxController extends Controller
         $limit = max(25, min(200, (int) $request->query('limit', 25)));
         $search = trim((string) $request->query('search', ''));
         $result = $this->getRealThreads($org, $limit, $search);
-        $channels = WhatsAppChannel::where('organization_id', $org->id)->get();
+        $channels = WhatsAppChannel::where('organization_id', $org->id)
+            ->where('status', 'connected')
+            ->orderByDesc('is_default')
+            ->get();
         $channel = $channels->where('is_default', true)->first() ?? $channels->first();
         $metaTemplates = $channel ? app(CampaignController::class)->getMetaTemplates($channel) : [];
 

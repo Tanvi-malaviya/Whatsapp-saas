@@ -1761,8 +1761,13 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                                 return msg.text && <p className="whitespace-pre-wrap">{msg.text}</p>;
                                             })()}
                                             {msg.status === 'failed' && (
-                                                <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-destructive bg-destructive/10 px-2 py-1 rounded-md border border-destructive/20 font-medium">
-                                                    <span className="leading-tight">Failed to send</span>
+                                                <div className="flex flex-col gap-0.5 mt-1.5 text-[11px] text-destructive bg-destructive/10 px-2.5 py-1.5 rounded-md border border-destructive/20 font-medium">
+                                                    <span className="leading-tight font-semibold">Failed to send</span>
+                                                    {msg.failureReason && (
+                                                        <span className="text-[10px] font-normal text-destructive/90 leading-snug">
+                                                            {msg.failureReason}
+                                                        </span>
+                                                    )}
                                                 </div>
                                             )}
                                             <div className="flex items-center justify-end gap-1 text-[10px] text-muted-foreground mt-1">
