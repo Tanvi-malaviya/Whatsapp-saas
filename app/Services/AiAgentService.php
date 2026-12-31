@@ -16,6 +16,29 @@ class AiAgentService
         return PlatformSetting::read('openai_api_key', config('release.ai.api_key'));
     }
 
+    public function normalizeModel(string $provider, ?string $model): string
+    {
+        $m = trim((string) $model);
+
+        return match ($provider) {
+            'anthropic' => match ($m) {
+                '', 'claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219', 'claude-3-5-sonnet-20241022' => 'claude-sonnet-5-6',
+                'claude-3-5-haiku-20241022' => 'claude-haiku-5-5',
+                default => $m,
+            },
+            'gemini' => match ($m) {
+                '', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite' => 'gemini-3.8-flash',
+                'gemini-1.5-pro', 'gemini-2.5-pro' => 'gemini-3.1-pro-preview',
+                default => $m,
+            },
+            'groq' => $m !== '' ? $m : 'llama-3.3-70b-versatile',
+            default => match ($m) {
+                '', 'gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano' => 'gpt-6.2-sol',
+                default => $m,
+            },
+        };
+    }
+
     public function request(
         string $model,
         array $input,
@@ -24,6 +47,7 @@ class AiAgentService
         string $provider = 'openai',
         ?string $apiKey = null
     ): string {
+        $model = $this->normalizeModel($provider, $model);
         $token = $apiKey ?: ($provider === 'openai' ? $this->defaultKey() : null);
 
         $providerLabel = match ($provider) {
@@ -176,6 +200,7 @@ class AiAgentService
      */
     public function extractPdfText(string $mimeType, string $base64Content, string $provider = 'openai', ?string $apiKey = null, ?string $model = null): string
     {
+        $model = $this->normalizeModel($provider, $model);
         $token = $apiKey ?: ($provider === 'openai' ? $this->defaultKey() : null);
         if (! $token) {
             throw ValidationException::withMessages([
@@ -256,12 +281,7 @@ class AiAgentService
         $settings = $channelSettings ?? ($org->metadata['ai_agent'] ?? []);
         $provider = $settings['provider'] ?? 'openai';
         $customerKey = $settings['api_key'] ?? null;
-        $model = $settings['model'] ?? match ($provider) {
-            'anthropic' => 'claude-sonnet-5-6',
-            'gemini' => 'gemini-3.8-flash',
-            'groq' => 'llama-3.3-70b-versatile',
-            default => 'gpt-6.2-sol',
-        };
+        $model = $this->normalizeModel($provider, $settings['model'] ?? null);
 
         $words = preg_split('/\W+/u', mb_strtolower($question), -1, PREG_SPLIT_NO_EMPTY);
         $documents = KnowledgeDocument::where('organization_id', $org->id)->get()->map(function ($doc) use ($words) {

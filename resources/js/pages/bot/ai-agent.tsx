@@ -36,6 +36,18 @@ export type KnowledgeDoc = {
 const DEFAULT_SYSTEM_PROMPT =
     "You are Sathwara InfoTech's Official AI Assistant. You help customers with software solutions, WhatsApp API automation, and business inquiries.\n\nSpeak politely and warmly. Reply in the same language the customer uses (English, Gujarati, or Hindi).\n\nIf the customer asks for a custom quotation or human support, politely offer to connect them with our team.";
 
+const ACTIVE_MODELS: Record<'openai' | 'anthropic' | 'gemini' | 'groq', string[]> = {
+    openai: ['gpt-6.2-sol', 'gpt-6.3-astra', 'gpt-6.1-terra', 'gpt-6-luna'],
+    anthropic: ['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-haiku-5-5', 'claude-fable-5-2'],
+    gemini: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.1-pro-preview', 'gemini-3.1-flash-lite'],
+    groq: ['llama-3.3-70b-versatile', 'meta-llama/llama-4-scout-17b-16e-instruct', 'llama-3.1-8b-instant'],
+};
+
+function resolveActiveModel(provider: 'openai' | 'anthropic' | 'gemini' | 'groq', saved?: string): string {
+    const allowed = ACTIVE_MODELS[provider] ?? ACTIVE_MODELS.openai;
+    return saved && allowed.includes(saved) ? saved : allowed[0];
+}
+
 export default function AIAgent({
     settings = {},
     initialDocs = [],
@@ -53,9 +65,10 @@ export default function AIAgent({
 }) {
     const [hasSaved, setHasSaved] = useState<boolean>(hasSavedData);
     const [agentEnabled, setAgentEnabled] = useState<boolean>(settings.enabled ?? false);
-    const [provider, setProvider] = useState<'openai' | 'anthropic' | 'gemini' | 'groq'>(settings.provider ?? 'openai');
+    const initialProvider = (settings.provider ?? 'openai') as 'openai' | 'anthropic' | 'gemini' | 'groq';
+    const [provider, setProvider] = useState<'openai' | 'anthropic' | 'gemini' | 'groq'>(initialProvider);
     const [customerApiKey, setCustomerApiKey] = useState<string>(settings.api_key ?? '');
-    const [model, setModel] = useState<string>(settings.model ?? 'gpt-6.2-sol');
+    const [model, setModel] = useState<string>(resolveActiveModel(initialProvider, settings.model));
     const [primaryLanguage, setPrimaryLanguage] = useState<string>(settings.language ?? 'multilingual');
     const [systemPrompt, setSystemPrompt] = useState<string>(settings.system_prompt ?? 'Help our customers using the uploaded business documents. Offer human support if information is missing.');
     const [temperature, setTemperature] = useState<string>(String(settings.temperature ?? '0.4'));
@@ -70,11 +83,12 @@ export default function AIAgent({
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
+        const nextProvider = (settings.provider ?? 'openai') as 'openai' | 'anthropic' | 'gemini' | 'groq';
         setHasSaved(hasSavedData);
         setAgentEnabled(settings.enabled ?? false);
-        setProvider(settings.provider ?? 'openai');
+        setProvider(nextProvider);
         setCustomerApiKey(settings.api_key ?? '');
-        setModel(settings.model ?? 'gpt-6.2-sol');
+        setModel(resolveActiveModel(nextProvider, settings.model));
         setPrimaryLanguage(settings.language ?? 'multilingual');
         setSystemPrompt(settings.system_prompt ?? 'Help our customers using the uploaded business documents. Offer human support if information is missing.');
         setTemperature(String(settings.temperature ?? '0.4'));
