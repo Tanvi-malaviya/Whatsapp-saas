@@ -625,36 +625,6 @@ export default function CampaignsList({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="flex items-center gap-2 bg-card border border-border/80 px-3 h-9 rounded-lg text-xs shadow-2xs max-w-full">
-                            <span className="text-muted-foreground font-medium shrink-0">Send from</span>
-                            <select
-                                aria-label="Sender number"
-                                value={isAllChannels ? 'all' : (channel?.id ?? '')}
-                                onChange={(e) => {
-                                    if (e.target.value === 'all') {
-                                        router.get('/campaigns', { channel_id: 'all' }, { preserveState: false });
-                                    } else if (e.target.value) {
-                                        router.get('/campaigns', { channel_id: e.target.value }, { preserveState: false });
-                                    } else {
-                                        router.get('/campaigns', {}, { preserveState: false });
-                                    }
-                                }}
-                                className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer truncate pr-1"
-                            >
-                                {(!channels || channels.length === 0) && (
-                                    <option value="">No channel connected</option>
-                                )}
-                                {channels?.map((c) => (
-                                    <option value={c.id} key={c.id}>
-                                        {c.name} · {c.phone_number}
-                                    </option>
-                                ))}
-                                {channels && channels.length > 0 && (
-                                    <option value="all">All Numbers (Consolidated)</option>
-                                )}
-                            </select>
-                        </div>
-
                         <Button
                             size="sm"
                             onClick={handleNewCampaignClick}

@@ -473,24 +473,6 @@ export default function MessageTemplates({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {channels.length > 0 && (
-                            <div className="flex items-center gap-1.5 bg-card border border-border/80 px-2.5 h-9 rounded-lg text-xs shadow-2xs">
-                                <Smartphone className="size-3.5 text-[#0d9466]" />
-                                <select
-                                    value={channel?.id || ''}
-                                    onChange={(e) => router.get('/templates', { channel_id: e.target.value }, { preserveState: false })}
-                                    className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
-                                    aria-label="Filter templates by WhatsApp number"
-                                >
-                                    {channels.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name} {c.phoneNumber ? `(${c.phoneNumber})` : ''}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        )}
-
                         <Button
                             variant="outline"
                             size="sm"

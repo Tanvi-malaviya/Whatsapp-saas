@@ -53,7 +53,7 @@ class InboxController extends Controller
         }
     }
 
-    protected function getRealThreads($org, int $limit = 25, string $search = '', string $status = 'all', string $channelFilter = ''): array
+    protected function getRealThreads($org, int $limit = 25, string $search = '', string $status = 'all', string $channelFilter = '', string $pinConversationId = ''): array
     {
         $this->drainPendingWebhooks($org);
 
@@ -115,6 +115,16 @@ class InboxController extends Controller
             ->take($limit)
             ->with(['messages' => fn ($q) => $q->orderBy('created_at', 'asc')])
             ->get();
+
+        if ($pinConversationId !== '' && ! $conversations->contains(fn ($c) => (string) $c->id === $pinConversationId)) {
+            $pinnedConversation = Conversation::where('organization_id', $org->id)
+                ->whereKey($pinConversationId)
+                ->with(['messages' => fn ($q) => $q->orderBy('created_at', 'asc')])
+                ->first();
+            if ($pinnedConversation) {
+                $conversations = $conversations->prepend($pinnedConversation)->values();
+            }
+        }
 
         $crmNames = \App\Modules\Crm\Models\Contact::where('organization_id', $org->id)
             ->whereIn('contact_phone', $conversations->pluck('contact_phone')->filter()->unique()->values()->all())
@@ -183,7 +193,8 @@ class InboxController extends Controller
         $search = trim((string) $request->query('search', ''));
         $status = trim((string) $request->query('status', 'all'));
         $channelFilter = trim((string) $request->query('channel', ''));
-        $result = $this->getRealThreads($org, $limit, $search, $status, $channelFilter);
+        $pinConversationId = trim((string) $request->query('conversation_id', ''));
+        $result = $this->getRealThreads($org, $limit, $search, $status, $channelFilter, $pinConversationId);
         $sessionChannelId = session('active_channel_id');
         $channels = WhatsAppChannel::where('organization_id', $org->id)
             ->where('status', 'connected')
@@ -200,6 +211,7 @@ class InboxController extends Controller
 
         return Inertia::render('inbox/index', [
             'initialThreads' => $result['threads'],
+            'initialConversationId' => $pinConversationId !== '' ? $pinConversationId : null,
             'threadsPagination' => $result['pagination'],
             'channels' => $channels,
             'metaTemplates' => $metaTemplates,
@@ -214,7 +226,8 @@ class InboxController extends Controller
         $search = trim((string) $request->query('search', ''));
         $status = trim((string) $request->query('status', 'all'));
         $channelFilter = trim((string) $request->query('channel', ''));
-        $result = $this->getRealThreads($org, $limit, $search, $status, $channelFilter);
+        $pinConversationId = trim((string) $request->query('conversation_id', ''));
+        $result = $this->getRealThreads($org, $limit, $search, $status, $channelFilter, $pinConversationId);
 
         return response()->json([
             'success' => true,

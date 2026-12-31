@@ -276,7 +276,7 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
                                                     In stage {lead.daysInStage} {lead.daysInStage === 1 ? 'day' : 'days'} · {lead.lastActive}
                                                 </span>
                                                 <Link
-                                                    href="/inbox"
+                                                    href={`/inbox?conversation_id=${encodeURIComponent(lead.id)}`}
                                                     className="font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 shrink-0"
                                                 >
                                                     Open chat →

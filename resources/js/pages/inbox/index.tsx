@@ -119,6 +119,7 @@ type ChatThread = {
 
 interface TeamInboxProps {
     initialThreads?: any[];
+    initialConversationId?: string | null;
     threadsPagination?: {
         loaded: number;
         total: number;
@@ -136,7 +137,7 @@ interface TeamInboxProps {
     members?: any[];
 }
 
-export default function TeamInbox({ initialThreads = [], threadsPagination, channels = [], metaTemplates: initialTemplates = [], members = [] }: TeamInboxProps) {
+export default function TeamInbox({ initialThreads = [], initialConversationId = null, threadsPagination, channels = [], metaTemplates: initialTemplates = [], members = [] }: TeamInboxProps) {
     const [loadedLimit, setLoadedLimit] = useState<number>(threadsPagination?.loaded || initialThreads.length || 25);
     const [hasMoreThreads, setHasMoreThreads] = useState<boolean>(threadsPagination?.hasMore ?? false);
     const [totalThreadsCount, setTotalThreadsCount] = useState<number>(threadsPagination?.total ?? initialThreads.length);
@@ -216,6 +217,12 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
     }
 
     const [selectedThread, setSelectedThread] = useState<ChatThread | null>(() => {
+        if (initialConversationId) {
+            const target = initialThreads.find((t) => String(t.id) === String(initialConversationId));
+            if (target) {
+                return target;
+            }
+        }
         // On small mobile screens (<768px), start on the conversation list so user sees their inbox list
         if (typeof window !== 'undefined' && window.innerWidth < 768) {
             return null;
@@ -352,6 +359,12 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
         setThreads(initialThreads);
         if (initialThreads.length > 0) {
             setSelectedThread((prev) => {
+                if (initialConversationId) {
+                    const target = initialThreads.find((t) => String(t.id) === String(initialConversationId));
+                    if (target) {
+                        return target;
+                    }
+                }
                 if (!prev) {
                     // On desktop, select first thread; on mobile keep null so user stays on conversation list
                     if (typeof window !== 'undefined' && window.innerWidth >= 768) {
@@ -372,7 +385,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
         } else {
             setSelectedThread(null);
         }
-    }, [initialThreads]);
+    }, [initialThreads, initialConversationId]);
 
     // Live background polling every 4 seconds to sync incoming WhatsApp messages
     useEffect(() => {
@@ -1287,25 +1300,6 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                             >
                                 Resolved ({threadCounts?.resolved ?? threads.filter((t) => t.status === 'resolved').length})
                             </button>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                            <select
-                                value={selectedChannelFilter}
-                                onChange={(e) => setSelectedChannelFilter(e.target.value)}
-                                className="w-full rounded-md border border-input bg-background px-2.5 py-1 text-xs text-foreground focus:outline-none"
-                            >
-                                <option>All channels</option>
-                                {channels.length === 0 ? (
-                                    <option>DukanHisab WhatsApp</option>
-                                ) : (
-                                    channels.map((ch: any) => (
-                                        <option key={ch.id} value={ch.name}>
-                                            {ch.name}
-                                        </option>
-                                    ))
-                                )}
-                            </select>
                         </div>
                     </div>
 
@@ -2338,26 +2332,6 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                 )}
                                 <div className="grid min-w-0 gap-4 sm:gap-5 md:grid-cols-2">
                                     <div className="min-w-0 space-y-3.5">
-                                        {channels.length > 1 && (
-                                            <div className="space-y-1">
-                                                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                                                    <Phone className="size-3 text-muted-foreground" />
-                                                    Send From WhatsApp Number *
-                                                </label>
-                                                <select
-                                                    value={newChatChannelId}
-                                                    onChange={(e) => setNewChatChannelId(e.target.value)}
-                                                    className="w-full rounded-lg border border-input bg-background px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                                >
-                                                    {channels.map((ch: any) => (
-                                                        <option key={ch.id} value={ch.id}>
-                                                            {ch.name} ({ch.phone_number || ch.phone_number_id}) {ch.is_default ? '★ Default' : ''}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                        )}
-
                                         <div className="space-y-1">
                                             <label className="text-xs font-semibold text-foreground flex items-center justify-between">
                                                 <span>Recipient Mobile Number *</span>

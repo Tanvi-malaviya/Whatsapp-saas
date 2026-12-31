@@ -511,57 +511,6 @@ export default function CommerceIndex({
                     </div>
                 </div>
 
-                {/* Channel Scope Selector */}
-                {channels && channels.length > 0 && (
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 sm:p-3 rounded-xl bg-card border border-border/70 shadow-2xs">
-                        <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0 flex-wrap sm:flex-nowrap">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                                <Smartphone className="size-3.5 text-emerald-600 shrink-0" />
-                                <span className="text-xs font-bold text-foreground shrink-0">Catalog Number:</span>
-                            </div>
-                            <span className="text-[11px] font-medium text-muted-foreground truncate bg-muted/60 px-2 py-0.5 rounded-md">
-                                {catalogMeta.linked_channel_name || 'Store'} {catalogMeta.linked_phone ? `(${catalogMeta.linked_phone})` : ''}
-                            </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
-                            <button
-                                type="button"
-                                onClick={() => router.get('/commerce', { channel_id: 'all' }, { preserveScroll: true, preserveState: true })}
-                                className={`text-xs px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                                    selected_channel_id === 'all'
-                                        ? 'bg-primary text-primary-foreground shadow-xs'
-                                        : 'border border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted'
-                                }`}
-                            >
-                                All Numbers
-                            </button>
-                            {channels.map((ch) => (
-                                <button
-                                    key={ch.id}
-                                    type="button"
-                                    onClick={() => router.get('/commerce', { channel_id: ch.id }, { preserveScroll: true, preserveState: true })}
-                                    className={`text-xs px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 shrink-0 ${
-                                        selected_channel_id === ch.id
-                                            ? 'bg-primary text-primary-foreground shadow-xs'
-                                            : 'border border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted'
-                                    }`}
-                                >
-                                    <span className="size-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                                    <span>{ch.phone_number || ch.name}</span>
-                                    {ch.is_default && (
-                                        <span className={`text-[9px] px-1 py-0.2 rounded font-mono uppercase shrink-0 ${
-                                            selected_channel_id === ch.id ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
-                                        }`}>
-                                            Default
-                                        </span>
-                                    )}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
                 {syncMessage && (
                     <div className="p-2 px-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs font-medium flex items-center justify-between gap-2 animate-in fade-in duration-200">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -674,48 +623,6 @@ export default function CommerceIndex({
 
                     {/* ================= TAB 1: PRODUCTS ================= */}
                     <TabsContent value="products" className="space-y-3">
-                        {/* Channel / Number Catalog Filter Pills */}
-                        {channels.length > 0 && (
-                            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-border/40 -mx-1 px-1">
-                                <span className="text-[10px] text-muted-foreground font-bold tracking-wider uppercase shrink-0">Store Catalog:</span>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setChannelFilter('ALL');
-                                        router.get('/commerce', { channel_id: 'all' }, { preserveState: true, preserveScroll: true });
-                                    }}
-                                    className={`px-2 py-0.5 text-[11px] rounded-md font-medium transition-all shrink-0 ${
-                                        channelFilter === 'ALL'
-                                            ? 'bg-primary text-primary-foreground font-semibold shadow-2xs'
-                                            : 'bg-muted/60 text-muted-foreground hover:bg-muted border border-border/40'
-                                    }`}
-                                >
-                                    🌐 All Numbers ({totalProductsCount})
-                                </button>
-                                {channels.map((ch) => {
-                                    const count = stats?.channel_product_counts?.[ch.id] ?? products.filter((p) => p.channel_id === ch.id).length;
-                                    return (
-                                        <button
-                                            key={ch.id}
-                                            type="button"
-                                            onClick={() => {
-                                                setChannelFilter(ch.id);
-                                                router.get('/commerce', { channel_id: ch.id }, { preserveState: true, preserveScroll: true });
-                                            }}
-                                            className={`px-2 py-0.5 text-[11px] rounded-md font-medium transition-all flex items-center gap-1 shrink-0 ${
-                                                channelFilter === ch.id
-                                                    ? 'bg-primary text-primary-foreground font-semibold shadow-2xs'
-                                                    : 'bg-muted/60 text-muted-foreground hover:bg-muted border border-border/40'
-                                            }`}
-                                        >
-                                            <span>📱 {ch.name}</span>
-                                            <span className="text-[9px] opacity-80 font-mono">({count})</span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
-
                         {/* Category Filter Pills */}
                         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
                             {categories.map((cat) => (
