@@ -117,7 +117,7 @@ export default function ChatHistory({ initialSessions = [] }: ChatHistoryProps) 
 
     return (
         <>
-            <Head title="Chat History & Archive - Sathwara InfoTech" />
+            <Head title="Chat History & Archive - WhatsApp Buddy (WAB)" />
 
             <div className="flex-1 flex flex-col gap-5 p-4 sm:p-6 min-w-0">
                 {/* Compact Action Toolbar */}

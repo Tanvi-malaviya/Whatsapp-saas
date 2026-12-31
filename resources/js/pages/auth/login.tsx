@@ -13,7 +13,7 @@ type Props = { status?: string; canResetPassword: boolean };
 export default function Login({ status, canResetPassword }: Props) {
     return (
         <>
-            <Head title="Client login | Sathwara" />
+            <Head title="Client login | WhatsApp Buddy (WAB)" />
             <div className="grid min-h-svh lg:h-screen lg:overflow-hidden bg-background text-foreground lg:grid-cols-2">
                 <div className="flex flex-col justify-between px-6 py-5 sm:px-10 lg:px-12 xl:px-16 h-full overflow-y-auto lg:overflow-hidden">
                     <header className="flex items-center justify-between gap-4">
@@ -38,7 +38,7 @@ export default function Login({ status, canResetPassword }: Props) {
                             compact
                         />
                         <p className="mt-4 text-center text-xs sm:text-sm text-muted-foreground">
-                            New to Sathwara?{' '}
+                            New to WhatsApp Buddy?{' '}
                             <Link
                                 href="/register"
                                 className="font-semibold text-emerald-700 hover:underline dark:text-emerald-400"

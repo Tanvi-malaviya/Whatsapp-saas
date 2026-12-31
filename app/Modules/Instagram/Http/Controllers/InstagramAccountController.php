@@ -130,7 +130,7 @@ class InstagramAccountController extends Controller
             'message' => 'nullable|string|max:500',
         ]);
 
-        $text = $validated['message'] ?: 'Hello from Sathwara Instagram Reply Bot! Test connection successful.';
+        $text = $validated['message'] ?: 'Hello from WhatsApp Buddy (WAB) Instagram Reply Bot! Test connection successful.';
 
         $result = $this->apiService->sendDirectMessage($account, $validated['recipient_id'], $text);
 

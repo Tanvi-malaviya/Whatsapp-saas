@@ -51,13 +51,13 @@ export default function AuthSimpleLayout({
                             </div>
                             <div className="flex flex-col text-left leading-tight">
                                 <span className="text-sm font-bold tracking-tight text-foreground flex items-center gap-1.5">
-                                    Sathwara
+                                    WhatsApp Buddy
                                     <span className="text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.2 rounded-sm bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                                        Cloud API
+                                        WAB
                                     </span>
                                 </span>
                                 <span className="text-[10px] text-muted-foreground font-medium">
-                                    WhatsApp SaaS Suite
+                                    WhatsApp Cloud API Suite
                                 </span>
                             </div>
                         </Link>

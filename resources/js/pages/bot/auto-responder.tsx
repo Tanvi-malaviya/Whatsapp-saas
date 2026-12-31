@@ -290,7 +290,7 @@ export default function AutoResponder({ settings = {}, initialRules = [], hasSav
 
     return (
         <>
-            <Head title="WhatsApp Auto Responder - Sathwara InfoTech" />
+            <Head title="WhatsApp Auto Responder - WhatsApp Buddy (WAB)" />
 
             <div className="flex flex-1 flex-col gap-4 sm:gap-5 p-4 sm:p-6 min-w-0 max-w-[1600px] mx-auto w-full">
                 {/* Toast Notification */}

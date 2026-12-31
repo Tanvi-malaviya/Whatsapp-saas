@@ -133,7 +133,7 @@ export default function ReportsIndex({
 
     return (
         <>
-            <Head title="Meta Template Cost & Analytics | WhatsApp SaaS" />
+            <Head title="Meta Template Cost & Analytics | WhatsApp Buddy (WAB)" />
 
             <div className="flex flex-1 flex-col gap-3 p-3 sm:p-4 md:p-5 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden font-sans">
                 {/* 1. Sleek Compact Action Toolbar */}

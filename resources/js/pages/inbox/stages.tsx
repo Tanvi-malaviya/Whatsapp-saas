@@ -140,7 +140,7 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
 
     return (
         <>
-            <Head title="Chat Stages Pipeline - Sathwara InfoTech" />
+            <Head title="Chat Stages Pipeline - WhatsApp Buddy (WAB)" />
 
             <div className="flex-1 flex flex-col gap-5 p-4 sm:p-6 min-w-0">
                 {/* Compact Action Toolbar */}

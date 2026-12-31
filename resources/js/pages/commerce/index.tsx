@@ -434,7 +434,7 @@ export default function CommerceIndex({
 
     return (
         <>
-            <Head title="WhatsApp Commerce & Meta Catalog | WhatsApp SaaS" />
+            <Head title="WhatsApp Commerce & Meta Catalog | WhatsApp Buddy (WAB)" />
 
             <div className="flex flex-col gap-4 p-4 sm:p-6 w-full min-w-0 overflow-x-clip font-sans">
                 {/* Page Header */}

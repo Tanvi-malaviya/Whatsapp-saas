@@ -610,7 +610,7 @@ export default function CampaignsList({
 
     return (
         <>
-            <Head title="WhatsApp Broadcasts & Meta Campaigns - Sathwara InfoTech" />
+            <Head title="WhatsApp Broadcasts & Meta Campaigns - WhatsApp Buddy (WAB)" />
 
             <div className="space-y-4 w-full px-4 sm:px-6 py-4 pb-12">
                 {/* Page Header */}

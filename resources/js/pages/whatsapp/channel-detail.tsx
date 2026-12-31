@@ -151,7 +151,7 @@ export default function ChannelDetail({
 
     return (
         <>
-            <Head title={`${channel.name} - Channel detail | WhatsApp SaaS`} />
+            <Head title={`${channel.name} - Channel detail | WhatsApp Buddy (WAB)`} />
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-5xl mx-auto w-full font-sans">
                 {/* 1. Breadcrumbs & Back Navigation */}
@@ -271,7 +271,7 @@ export default function ChannelDetail({
                             <div className="shrink-0 bg-white p-2.5 rounded-xl border border-emerald-500/20 shadow-xs">
                                 {cleanPhone ? (
                                     <img
-                                        src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(`https://wa.me/${cleanPhone}?text=Hello%20from%20Sathwara%20SaaS`)}`}
+                                        src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(`https://wa.me/${cleanPhone}?text=Hello%20from%20WhatsApp%20Buddy`)}`}
                                         alt={`QR Code for ${channel.phone_number}`}
                                         className="size-28 sm:size-32 rounded-lg"
                                     />
@@ -304,7 +304,7 @@ export default function ChannelDetail({
                                             className="h-8 px-3.5 text-xs font-semibold gap-1.5 bg-[#25D366] hover:bg-[#20ba59] text-white rounded-lg shadow-xs"
                                         >
                                             <a
-                                                href={`https://wa.me/${cleanPhone}?text=Hello%20from%20Sathwara%20SaaS`}
+                                                href={`https://wa.me/${cleanPhone}?text=Hello%20from%20WhatsApp%20Buddy`}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                             >

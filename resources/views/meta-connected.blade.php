@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ !empty($pendingNumbers) ? 'Choose WhatsApp Number' : (!empty($error) ? 'Connection Notice' : 'WhatsApp Connected') }} | Sathwara InfoTech</title>
+    <title>{{ !empty($pendingNumbers) ? 'Choose WhatsApp Number' : (!empty($error) ? 'Connection Notice' : 'WhatsApp Connected') }} | WhatsApp Buddy (WAB)</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {

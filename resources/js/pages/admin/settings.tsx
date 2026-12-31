@@ -96,7 +96,7 @@ export default function AdminSettings({ settings }: Props) {
     const [mailPassword, setMailPassword] = useState('');
     const [showMailPassword, setShowMailPassword] = useState(false);
     const [mailFromAddress, setMailFromAddress] = useState(settings.mail_from_address || '');
-    const [mailFromName, setMailFromName] = useState(settings.mail_from_name || 'Sathwara Cloud API');
+    const [mailFromName, setMailFromName] = useState(settings.mail_from_name || 'WhatsApp Buddy (WAB)');
 
     // Test Email States
     const [testEmailAddress, setTestEmailAddress] = useState(settings.mail_from_address || 'tanvi.sathwarainfotech@gmail.com');
@@ -127,7 +127,7 @@ export default function AdminSettings({ settings }: Props) {
         setMailEncryption(settings.mail_encryption || 'ssl');
         setMailUsername(settings.mail_username || '');
         setMailFromAddress(settings.mail_from_address || '');
-        setMailFromName(settings.mail_from_name || 'Sathwara Cloud API');
+        setMailFromName(settings.mail_from_name || 'WhatsApp Buddy (WAB)');
         if (settings.mail_from_address) {
             setTestEmailAddress(settings.mail_from_address);
         }
@@ -180,7 +180,7 @@ export default function AdminSettings({ settings }: Props) {
         mailUsername !== (settings.mail_username || '') ||
         mailPassword.trim() !== '' ||
         mailFromAddress !== (settings.mail_from_address || '') ||
-        mailFromName !== (settings.mail_from_name || 'Sathwara Cloud API');
+        mailFromName !== (settings.mail_from_name || 'WhatsApp Buddy (WAB)');
 
     const handleSaveSettings = () => {
         setIsSaving(true);
@@ -842,7 +842,7 @@ export default function AdminSettings({ settings }: Props) {
                                             value={mailFromName}
                                             onChange={(e) => setMailFromName(e.target.value)}
                                             className="h-8 text-xs w-full min-w-0"
-                                            placeholder="Sathwara Cloud API"
+                                            placeholder="WhatsApp Buddy (WAB)"
                                         />
                                     </div>
                                 </div>

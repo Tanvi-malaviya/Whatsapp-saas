@@ -40,7 +40,7 @@ export function WhatsAppStatusPill({
             {
                 preserveScroll: true,
                 onSuccess: () => {
-                    router.reload({ preserveScroll: true });
+                    window.location.reload();
                 },
             }
         );

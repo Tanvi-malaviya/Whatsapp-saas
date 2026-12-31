@@ -899,7 +899,7 @@ export default function TeamInbox({ initialThreads = [], initialConversationId =
         else if (ext === 'png') mime = 'image/png';
         else if (ext === 'jpg' || ext === 'jpeg') mime = 'image/jpeg';
 
-        const content = `%PDF-1.4\n% Sathwara InfoTech WhatsApp SaaS Document\n% Document Name: ${fileName}\n% Timestamp: ${new Date().toISOString()}\n% Sample / Synced Document downloaded from WhatsApp Inbox.`;
+        const content = `%PDF-1.4\n% WhatsApp Buddy (WAB) Document\n% Document Name: ${fileName}\n% Timestamp: ${new Date().toISOString()}\n% Sample / Synced Document downloaded from WhatsApp Inbox.`;
         const blob = new Blob([content], { type: mime });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1200,7 +1200,7 @@ export default function TeamInbox({ initialThreads = [], initialConversationId =
 
     return (
         <>
-            <Head title="Chat - Sathwara InfoTech | WhatsApp Business SaaS" />
+            <Head title="Chat - WhatsApp Buddy (WAB)" />
 
             {/* Clean Modern 2-Column WhatsApp Chat Layout - Fully Responsive for Mobile & Desktop */}
             <div className="flex flex-1 h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] max-h-[calc(100dvh-3.5rem)] sm:max-h-[calc(100dvh-4rem)] overflow-hidden bg-background">

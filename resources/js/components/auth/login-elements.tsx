@@ -9,9 +9,9 @@ export function LoginBrand() {
                 <MessageCircle className="size-5" />
             </span>
             <span className="text-base font-bold tracking-tight">
-                Sathwara
+                WhatsApp Buddy
                 <span className="block text-xs font-normal tracking-normal text-muted-foreground">
-                    WhatsApp Business Platform
+                    WAB · WhatsApp Business Platform
                 </span>
             </span>
         </Link>
@@ -60,7 +60,7 @@ export function LoginStatus({ status }: { status?: string }) {
 export function LoginFooter() {
     return (
         <footer className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>© {new Date().getFullYear()} Sathwara InfoTech</span>
+            <span>© {new Date().getFullYear()} WhatsApp Buddy (WAB)</span>
             <div className="flex gap-4">
                 <Link href="/privacy" className="hover:text-foreground">
                     Privacy

@@ -793,10 +793,10 @@ class AdminController extends Controller
 
         try {
             Mail::raw(
-                "Hello!\n\nThis is a test email sent from the WhatsApp SaaS Super Admin Panel.\nYour SMTP Mail Server is configured correctly and functioning properly!\n\nTimestamp: " . now()->toDayDateTimeString() . "\nSystem: " . config('app.name'),
+                "Hello!\n\nThis is a test email sent from the WhatsApp Buddy (WAB) Super Admin Panel.\nYour SMTP Mail Server is configured correctly and functioning properly!\n\nTimestamp: " . now()->toDayDateTimeString() . "\nSystem: " . config('app.name'),
                 function ($message) use ($recipient) {
                     $message->to($recipient)
-                        ->subject('✅ WhatsApp SaaS - SMTP Test Email Successful');
+                        ->subject('✅ WhatsApp Buddy (WAB) - SMTP Test Email Successful');
                 }
             );
 

@@ -830,7 +830,7 @@ class CommerceController extends Controller
                         $itemsText .= ($idx + 1) . ". *{$p->name}* - ₹" . number_format((float)$p->price, 2) . " (`{$p->retailer_id}`)\n";
                     }
 
-                    $storeName = $channel->name ?? 'Sathwara InfoTech Store';
+                    $storeName = $channel->name ?? 'WhatsApp Buddy Store';
                     $cleanSenderPhone = preg_replace('/[^0-9]/', '', $channel->phone_number ?? '');
 
                     $catalogCaption = "🛍️ *{$storeName} Catalog*\n\n"
@@ -972,7 +972,7 @@ class CommerceController extends Controller
                         'interactive' => [
                             'type' => 'product',
                             'body' => ['text' => $bodyText],
-                            'footer' => ['text' => $channel->name ?? 'Sathwara InfoTech Store'],
+                            'footer' => ['text' => $channel->name ?? 'WhatsApp Buddy Store'],
                             'action' => [
                                 'catalog_id' => (string)$catalogId,
                                 'product_retailer_id' => $product->retailer_id,
@@ -991,7 +991,7 @@ class CommerceController extends Controller
                             'interactive' => [
                                 'type' => 'product',
                                 'body' => ['text' => $bodyText],
-                                'footer' => ['text' => $channel->name ?? 'Sathwara InfoTech Store'],
+                                'footer' => ['text' => $channel->name ?? 'WhatsApp Buddy Store'],
                                 'action' => [
                                     'catalog_id' => (string)$catalogId,
                                     'product_retailer_id' => $product->retailer_id,

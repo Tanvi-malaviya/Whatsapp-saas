@@ -630,7 +630,7 @@ export default function BotFlows({ flows = [] }: Props) {
 
     return (
         <>
-            <Head title="WhatsApp Bot Flows - Sathwara InfoTech" />
+            <Head title="WhatsApp Bot Flows - WhatsApp Buddy (WAB)" />
 
             <div className="flex flex-1 flex-col gap-2 sm:gap-5 p-4 sm:p-6 min-w-0 max-w-[1600px] mx-auto w-full">
                 {/* Toast Notification */}

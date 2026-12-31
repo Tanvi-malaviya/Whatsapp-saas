@@ -265,7 +265,7 @@ export default function AdminDashboard({
 
     return (
         <>
-            <Head title="Super Admin Dashboard • Sathwara WhatsApp Suite" />
+            <Head title="Super Admin Dashboard • WhatsApp Buddy (WAB)" />
 
             <div className="space-y-4 w-full max-w-7xl mx-auto pb-10">
                 {/* Header Banner */}

@@ -450,7 +450,7 @@ export default function MessageTemplates({
 
     return (
         <>
-            <Head title="WhatsApp Message Templates (HSM) - Sathwara InfoTech" />
+            <Head title="WhatsApp Message Templates (HSM) - WhatsApp Buddy (WAB)" />
 
             {/* Toast Notification */}
             {toastMessage && (

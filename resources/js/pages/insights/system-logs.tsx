@@ -127,7 +127,7 @@ export default function SystemLogsPage({
 
     return (
         <>
-            <Head title="System & Webhook Logs | Sathwara InfoTech" />
+            <Head title="System & Webhook Logs | WhatsApp Buddy (WAB)" />
 
             <div className="flex flex-1 flex-col gap-4 p-3.5 sm:p-6 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden font-sans">
                 {/* Compact Action Toolbar */}

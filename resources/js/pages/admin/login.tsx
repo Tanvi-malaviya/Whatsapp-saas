@@ -10,7 +10,7 @@ import { PanelLoginForm } from '@/components/auth/panel-login-form';
 export default function AdminLogin({ status }: { status?: string }) {
     return (
         <>
-            <Head title="Super Admin Portal | Sathwara WhatsApp Cloud" />
+            <Head title="Super Admin Portal | WhatsApp Buddy (WAB)" />
             <div className="fixed inset-0 w-screen h-screen overflow-hidden flex flex-col items-center justify-center p-4 bg-slate-50/70 dark:bg-[#070b14] text-foreground select-none">
                 {/* Background dot matrix pattern for modern cybersecurity SaaS feel */}
                 <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.08] dark:opacity-[0.14]" />
@@ -40,14 +40,14 @@ export default function AdminLogin({ status }: { status?: string }) {
                                 <div className="flex flex-col text-left leading-tight">
                                     <div className="flex items-center gap-1.5">
                                         <span className="text-base font-bold tracking-tight text-foreground">
-                                            Sathwara
+                                            WhatsApp Buddy
                                         </span>
                                         <span className="text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.2 rounded-sm bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                                            Cloud API
+                                            WAB
                                         </span>
                                     </div>
                                     <span className="text-[10px] text-muted-foreground font-medium">
-                                        WhatsApp SaaS Suite
+                                        WhatsApp Cloud API Suite
                                     </span>
                                 </div>
                             </Link>
@@ -85,7 +85,7 @@ export default function AdminLogin({ status }: { status?: string }) {
 
                     {/* Centered Footer below Card */}
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span className="text-[11px]">© {new Date().getFullYear()} Sathwara InfoTech</span>
+                        <span className="text-[11px]">© {new Date().getFullYear()} WhatsApp Buddy (WAB)</span>
                         <span className="text-[11px]">•</span>
                         <Link href="/privacy" className="text-[11px] hover:text-foreground transition-colors">Privacy</Link>
                         <span className="text-[11px]">•</span>

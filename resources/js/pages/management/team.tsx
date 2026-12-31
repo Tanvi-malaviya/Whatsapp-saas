@@ -182,7 +182,7 @@ export default function TeamManagementPage({
 
     return (
         <>
-            <Head title="Team & Permissions Management | Sathwara InfoTech" />
+            <Head title="Team & Permissions Management | WhatsApp Buddy (WAB)" />
 
             <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6 max-w-7xl mx-auto w-full font-sans">
                 {/* Header Banner */}

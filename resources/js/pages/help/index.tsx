@@ -213,7 +213,7 @@ const DOCS_DATA: DocItem[] = [
         title: 'B2B Partner & Reseller Portal (Earn ₹500 + Commissions)',
         badge: 'Partnership',
         content:
-            'Monetize your network by onboarding businesses onto WhatsApp SaaS. Share your unique username-based referral code.',
+            'Monetize your network by onboarding businesses onto WhatsApp Buddy (WAB). Share your unique username-based referral code.',
         steps: [
             'Your unique referral code is auto-generated based on your username (e.g. BHAVES1234).',
             'Share your referral link with clients, agencies, and business owners.',
@@ -251,7 +251,7 @@ export default function HelpDocsPage() {
 
     return (
         <>
-            <Head title="Help & Documentation - Sathwara InfoTech" />
+            <Head title="Help & Documentation - WhatsApp Buddy (WAB)" />
 
             <div className="flex flex-1 flex-col gap-6 p-4 sm:p-6 min-w-0 max-w-[1400px] mx-auto w-full">
                 {/* Compact Action Toolbar */}
@@ -474,7 +474,7 @@ export default function HelpDocsPage() {
                             Need Dedicated Technical Support or Setup Assistance?
                         </h3>
                         <p className="text-xs text-muted-foreground max-w-2xl">
-                            Our engineering team at Sathwara InfoTech is available to assist you with Meta Business verification, green tick application, or custom CRM integrations.
+                            Our engineering team at WhatsApp Buddy (WAB) is available to assist you with Meta Business verification, green tick application, or custom CRM integrations.
                         </p>
                     </div>
 

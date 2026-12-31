@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{ config('app.name', 'Sathwara InfoTech') }} — Official WhatsApp Business API, CRM &amp; AI Automation</title>
+    <title>{{ config('app.name', 'WhatsApp Buddy') }} (WAB) — Official WhatsApp Business API, CRM &amp; AI Automation</title>
     <meta name="description" content="Scale your business with Official Meta WhatsApp Cloud API. Shared Team Inbox, Bulk Broadcasts, No-Code Bot Flows, AI Agent in Gujarati/Hindi/English, and Lead Pipeline." />
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -45,7 +45,7 @@
                     S
                 </div>
                 <div>
-                    <span class="text-base font-extrabold tracking-tight text-slate-900">Sathwara InfoTech</span>
+                    <span class="text-base font-extrabold tracking-tight text-slate-900">WhatsApp Buddy <span class="text-xs font-bold text-emerald-600">(WAB)</span></span>
                     <span class="block text-[10px] font-semibold uppercase tracking-wider text-[#0d9466]">Official Meta Cloud API</span>
                 </div>
             </a>
@@ -193,7 +193,7 @@
                                     નમસ્તે! પ્રોડક્ટની પ્રાઇસ શું છે?
                                 </div>
                                 <div id="hero-bot-msg" class="max-w-[92%] rounded-xl rounded-tl-xs bg-[#202c33] px-3 py-2.5 text-slate-100 leading-relaxed">
-                                    નમસ્તે! Sathwara InfoTech માં આપનું સ્વાગત છે. અમારો બિઝનેસ પ્લાન ₹9,999/year થી શરૂ થાય છે. શું આપને Demo જોઈએ?
+                                    નમસ્તે! WhatsApp Buddy (WAB) માં આપનું સ્વાગત છે. અમારો બિઝનેસ પ્લાન ₹9,999/year થી શરૂ થાય છે. શું આપને Demo જોઈએ?
                                 </div>
                                 <div class="grid grid-cols-2 gap-2 pt-1 text-[11px]">
                                     <div id="hero-opt-1" class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-center font-semibold text-emerald-300">✓ બુક ડેમો (Book Demo)</div>
@@ -424,7 +424,7 @@
                         <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#10b981] text-slate-950 font-extrabold text-base">
                             S
                         </div>
-                        <span class="text-base font-extrabold text-white">Sathwara InfoTech</span>
+                        <span class="text-base font-extrabold text-white">WhatsApp Buddy <span class="text-xs font-bold text-emerald-400">(WAB)</span></span>
                     </div>
                     <p class="text-xs text-slate-400 leading-relaxed">
                         Official Meta WhatsApp Cloud API CRM, Bulk Broadcasts, Bot Flows &amp; AI Agent built for Indian businesses.
@@ -465,7 +465,7 @@
             </div>
 
             <div class="mt-10 border-t border-slate-800/80 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-                <p>© {{ date('Y') }} Sathwara InfoTech. All rights reserved.</p>
+                <p>© {{ date('Y') }} WhatsApp Buddy (WAB). All rights reserved.</p>
                 <p>Powered by Official Meta WhatsApp Cloud API</p>
             </div>
         </div>
@@ -475,19 +475,19 @@
         const heroChats = {
             gu: {
                 user: 'નમસ્તે! પ્રોડક્ટની પ્રાઇસ શું છે?',
-                bot: 'નમસ્તે! Sathwara InfoTech માં આપનું સ્વાગત છે. અમારો બિઝનેસ પ્લાન ₹9,999/year થી શરૂ થાય છે. શું આપને Demo જોઈએ?',
+                bot: 'નમસ્તે! WhatsApp Buddy (WAB) માં આપનું સ્વાગત છે. અમારો બિઝનેસ પ્લાન ₹9,999/year થી શરૂ થાય છે. શું આપને Demo જોઈએ?',
                 opt1: '✓ બુક ડેમો (Book Demo)',
                 opt2: '✓ કિંમત વિગતો (Pricing)'
             },
             hi: {
                 user: 'नमस्ते! प्रोडक्ट की कीमत क्या है?',
-                bot: 'नमस्ते! Sathwara InfoTech में आपका स्वागत है। हमारा बिजनेस प्लान ₹9,999/year से शुरू होता है। क्या आपको Demo चाहिए?',
+                bot: 'नमस्ते! WhatsApp Buddy (WAB) में आपका स्वागत है। हमारा बिजनेस प्लान ₹9,999/year से शुरू होता है। क्या आपको Demo चाहिए?',
                 opt1: '✓ डेमो बुक करें (Book Demo)',
                 opt2: '✓ प्राइसिंग देखें (Pricing)'
             },
             en: {
                 user: 'Hi! What is the price of your plan?',
-                bot: 'Hello! Welcome to Sathwara InfoTech. Our Annual Business Plan starts at ₹9,999/year. Would you like a live demo?',
+                bot: 'Hello! Welcome to WhatsApp Buddy (WAB). Our Annual Business Plan starts at ₹9,999/year. Would you like a live demo?',
                 opt1: '✓ Book a Live Demo',
                 opt2: '✓ View Pricing Details'
             }

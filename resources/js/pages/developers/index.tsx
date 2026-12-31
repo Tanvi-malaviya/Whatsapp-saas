@@ -88,7 +88,7 @@ export default function Developers({
     const [msgType, setMsgType] = useState<'template' | 'text'>(templates.length > 0 ? 'template' : 'text');
     const [selectedTemplate, setSelectedTemplate] = useState(templates[0]?.name || 'hello_world');
     const [templateLang, setTemplateLang] = useState(templates[0]?.language || 'en_US');
-    const [testMsg, setTestMsg] = useState('Hello! This is a live API test message from our WhatsApp SaaS.');
+    const [testMsg, setTestMsg] = useState('Hello! This is a live API test message from WhatsApp Buddy (WAB).');
     const [isSending, setIsSending] = useState(false);
     const [sendResult, setSendResult] = useState<{ success: boolean; message: string } | null>(null);
     const [apiResponse, setApiResponse] = useState<string | null>(null);
@@ -301,7 +301,7 @@ print(response.json())`,
 
     return (
         <>
-            <Head title="API & Developer Docs - WhatsApp SaaS" />
+            <Head title="API & Developer Docs - WhatsApp Buddy (WAB)" />
 
             <div className="flex flex-1 flex-col gap-6 p-3.5 sm:p-4 md:p-6 max-w-6xl mx-auto w-full min-w-0 overflow-x-hidden">
                 {/* Compact Action Toolbar */}

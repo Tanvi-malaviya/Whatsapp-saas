@@ -11,7 +11,7 @@ import { PanelLoginForm } from '@/components/auth/panel-login-form';
 export default function AgentLogin({ status }: { status?: string }) {
     return (
         <>
-            <Head title="B2B partner login | Sathwara" />
+            <Head title="B2B partner login | WhatsApp Buddy (WAB)" />
             <div className="flex min-h-svh flex-col bg-blue-50/50 px-6 py-6 text-foreground sm:px-10 dark:bg-background">
                 <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4">
                     <LoginBrand />
@@ -20,7 +20,7 @@ export default function AgentLogin({ status }: { status?: string }) {
                 <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-12 py-12 lg:grid-cols-2 lg:gap-20">
                     <section className="hidden py-8 lg:block">
                         <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
-                            <BriefcaseBusiness className="size-4" /> Sathwara
+                            <BriefcaseBusiness className="size-4" /> WAB Partner
                             Partner Network
                         </span>
                         <h2 className="mt-6 text-5xl leading-tight font-semibold tracking-tight">

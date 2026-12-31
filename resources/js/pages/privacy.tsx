@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card';
 export default function PrivacyPolicy() {
     return (
         <>
-            <Head title="Privacy Policy | Sathwara InfoTech WhatsApp SaaS" />
+            <Head title="Privacy Policy | WhatsApp Buddy (WAB)" />
 
             <div className="min-h-screen bg-background text-foreground font-sans">
                 {/* Header */}
@@ -21,10 +21,10 @@ export default function PrivacyPolicy() {
                             <div>
                                 <div className="flex items-center gap-1.5">
                                     <span className="text-sm font-bold text-foreground leading-none">
-                                        Sathwara
+                                        WhatsApp Buddy
                                     </span>
                                     <span className="text-[9px] font-bold tracking-wider uppercase px-1.5 py-0.2 rounded-sm bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                                        Cloud API
+                                        WAB
                                     </span>
                                 </div>
                                 <p className="text-[10px] text-muted-foreground mt-0.5">
