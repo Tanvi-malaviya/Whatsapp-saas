@@ -136,8 +136,11 @@ class CampaignController extends Controller
         $org = $this->resolveOrg($request);
         TenantContext::set($org);
 
+        $channelId = $request->query('channel_id');
+        $isAllChannels = $channelId === 'all';
+
         $channel = WhatsAppChannel::where('status', 'connected')
-            ->when($request->filled('channel_id'), fn ($q) => $q->whereKey($request->query('channel_id')))
+            ->when($request->filled('channel_id') && ! $isAllChannels, fn ($q) => $q->whereKey($channelId))
             ->when(! $request->filled('channel_id'), fn ($q) => $q->where('organization_id', $org->id))
             ->orderByDesc('is_default')->first()
             ?? WhatsAppChannel::where('status', 'connected')->orderByDesc('is_default')->first();
@@ -201,27 +204,47 @@ class CampaignController extends Controller
             ->values()
             ->all();
 
-        // Fetch recent broadcast campaigns
-        $recentCampaigns = BroadcastCampaign::where('organization_id', $org->id)
+        // Fetch recent broadcast campaigns filtered by the selected channel
+        $recentCampaignsQuery = BroadcastCampaign::where('organization_id', $org->id);
+
+        if (! $isAllChannels && $channel) {
+            if ($channel->is_default) {
+                $recentCampaignsQuery->where(function ($q) use ($channel) {
+                    $q->where('channel_id', $channel->id)->orWhereNull('channel_id');
+                });
+            } else {
+                $recentCampaignsQuery->where('channel_id', $channel->id);
+            }
+        }
+
+        $recentCampaigns = $recentCampaignsQuery
             ->orderByDesc('created_at')
-            ->take(30)
+            ->take(50)
             ->get()
-            ->map(fn ($c) => [
-                'id' => (string) $c->id,
-                'name' => $c->name,
-                'templateName' => $c->template_name,
-                'templateLanguage' => $c->template_language,
-                'recipientsCount' => $c->recipients_count,
-                'successCount' => $c->success_count,
-                'failedCount' => $c->failed_count,
-                'costPaise' => $c->cost_paise,
-                'costFormatted' => '₹'.number_format($c->cost_paise / 100, 2),
-                'category' => $c->category,
-                'isPaused' => (bool) $c->is_paused,
-                'status' => $c->status,
-                'scheduledAt' => $c->scheduled_at?->toIso8601String(),
-                'date' => $c->created_at ? $c->created_at->timezone('Asia/Kolkata')->format('M d, Y h:i A') : 'Just now',
-            ])
+            ->map(function ($c) {
+                $total = (int) $c->recipients_count;
+                $failed = (int) $c->failed_count;
+                $perMsgCost = $total > 0 ? ($c->cost_paise / $total) : 0;
+                $effectiveCostPaise = (int) round($perMsgCost * max(0, $total - $failed));
+
+                return [
+                    'id' => (string) $c->id,
+                    'channelId' => (string) $c->channel_id,
+                    'name' => $c->name,
+                    'templateName' => $c->template_name,
+                    'templateLanguage' => $c->template_language,
+                    'recipientsCount' => $c->recipients_count,
+                    'successCount' => $c->success_count,
+                    'failedCount' => $c->failed_count,
+                    'costPaise' => $effectiveCostPaise,
+                    'costFormatted' => '₹'.number_format($effectiveCostPaise / 100, 2),
+                    'category' => $c->category,
+                    'isPaused' => (bool) $c->is_paused,
+                    'status' => $c->status,
+                    'scheduledAt' => $c->scheduled_at?->toIso8601String(),
+                    'date' => $c->created_at ? $c->created_at->timezone('Asia/Kolkata')->format('M d, Y h:i A') : 'Just now',
+                ];
+            })
             ->values()
             ->all();
 
@@ -258,6 +281,7 @@ class CampaignController extends Controller
             'wallet' => $walletBalances,
             'maxContactsLimit' => $maxContactsLimit,
             'messagingLimits' => $messagingLimits,
+            'isAllChannels' => $isAllChannels,
             'channel' => $channel ? [
                 'id' => $channel->id,
                 'name' => $channel->name,
@@ -491,8 +515,9 @@ class CampaignController extends Controller
                 return [$campaigns, $dispatches];
             });
 
+            @set_time_limit(300);
             foreach ($dispatches as $dispatch) {
-                if (count($dispatches) <= 10 && ! $dispatch['at']->isFuture()) {
+                if (count($dispatches) <= 200 && ! $dispatch['at']->isFuture()) {
                     try {
                         SendCampaignRecipient::dispatchSync($dispatch['id']);
                     } catch (\Throwable $e) {
@@ -588,6 +613,51 @@ class CampaignController extends Controller
         ]);
     }
 
+    public function sendNow(Request $request, string $id): JsonResponse
+    {
+        @set_time_limit(300);
+        $org = $this->resolveOrg($request);
+        $campaign = BroadcastCampaign::where('organization_id', $org->id)->findOrFail($id);
+
+        if ($campaign->status === 'completed' || $campaign->status === 'cancelled') {
+            abort(422, 'Campaign is already finished or cancelled.');
+        }
+
+        $campaign->update([
+            'is_paused' => false,
+            'status' => 'processing',
+        ]);
+
+        $queuedRecipients = DB::table('campaign_recipients')
+            ->where('campaign_id', $campaign->id)
+            ->where('status', 'queued')
+            ->take(250)
+            ->get();
+
+        $processed = 0;
+        foreach ($queuedRecipients as $r) {
+            try {
+                SendCampaignRecipient::dispatchSync($r->id);
+                $processed++;
+            } catch (\Throwable $e) {
+                Log::error("Direct dispatchSync error for recipient {$r->id}: ".$e->getMessage());
+            }
+        }
+
+        $campaign->refresh();
+
+        return response()->json([
+            'success' => true,
+            'message' => "Dispatched {$processed} queued messages immediately.",
+            'campaign' => [
+                'id' => $campaign->id,
+                'status' => $campaign->status,
+                'success_count' => $campaign->success_count,
+                'failed_count' => $campaign->failed_count,
+            ],
+        ]);
+    }
+
     public function cancel(Request $request, string $id): JsonResponse
     {
         $org = $this->resolveOrg($request);
@@ -626,6 +696,46 @@ class CampaignController extends Controller
                 'success' => true,
                 'message' => "Campaign cancelled. {$cancelledCount} unsent messages were cancelled and refunded to your wallet.",
                 'cancelled_count' => $cancelledCount,
+            ]);
+        });
+    }
+
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $org = $this->resolveOrg($request);
+        $campaign = BroadcastCampaign::where('organization_id', $org->id)->findOrFail($id);
+
+        return DB::transaction(function () use ($campaign, $org) {
+            // If campaign has pending/queued messages, refund them to user wallet before deletion
+            if (in_array($campaign->status, ['queued', 'scheduled', 'processing', 'paused'])) {
+                $cancelledCount = DB::table('campaign_recipients')
+                    ->where('campaign_id', $campaign->id)
+                    ->where('status', 'queued')
+                    ->count();
+
+                if ($cancelledCount > 0 && $campaign->cost_paise > 0 && $campaign->recipients_count > 0) {
+                    $ratePerMsg = (int) round($campaign->cost_paise / $campaign->recipients_count);
+                    $refundPaise = $cancelledCount * $ratePerMsg;
+
+                    $this->walletService->refund(
+                        org: $org,
+                        amountPaise: $refundPaise,
+                        description: "Refund for {$cancelledCount} unsent messages from deleted campaign '{$campaign->name}'",
+                        referenceId: $campaign->id,
+                        metadata: ['campaign_id' => $campaign->id, 'deleted' => true, 'cancelled_count' => $cancelledCount]
+                    );
+                }
+            }
+
+            // Delete campaign recipients
+            DB::table('campaign_recipients')->where('campaign_id', $campaign->id)->delete();
+
+            // Delete the campaign
+            $campaign->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Campaign deleted successfully.',
             ]);
         });
     }
@@ -693,14 +803,18 @@ class CampaignController extends Controller
             ->whereHas('conversation', fn ($q) => $q->where('organization_id', $org->id)->whereIn('contact_phone', $recipientPhones))
             ->count();
 
+        $perMsgCost = $totalSelected > 0 ? ($campaign->cost_paise / $totalSelected) : 0;
+        $billableCount = max(0, $totalSelected - $failed - $cancelled);
+        $effectiveCostPaise = (int) round($perMsgCost * $billableCount);
+
         $campaignData = [
             'id' => $campaign->id,
             'name' => $campaign->name,
             'template_name' => $campaign->template_name,
             'template_language' => $campaign->template_language,
             'category' => $campaign->category,
-            'cost_paise' => $campaign->cost_paise,
-            'cost_formatted' => '₹'.number_format($campaign->cost_paise / 100, 2),
+            'cost_paise' => $effectiveCostPaise,
+            'cost_formatted' => '₹'.number_format($effectiveCostPaise / 100, 2),
             'status' => $campaign->status,
             'is_paused' => (bool) $campaign->is_paused,
             'created_at' => $campaign->created_at->format('d M Y, h:i A'),

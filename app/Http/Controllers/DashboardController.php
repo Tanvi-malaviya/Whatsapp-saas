@@ -46,12 +46,14 @@ class DashboardController extends Controller
         }
 
         // 2. Metrics (Filtered or Workspace-Wide Aggregate across all numbers)
-        $msgQuery = Message::query();
-        if ($filterBySpecificChannel) {
-            $msgQuery->where('channel_id', $selectedChannelId);
-        } elseif ($orgId) {
-            $msgQuery->whereHas('conversation', fn ($cq) => $cq->where('organization_id', $orgId));
-        }
+        $msgQuery = Message::query()->whereHas('conversation', function ($cq) use ($orgId, $filterBySpecificChannel, $selectedChannelId) {
+            if ($orgId) {
+                $cq->where('organization_id', $orgId);
+            }
+            if ($filterBySpecificChannel) {
+                $cq->where('channel_id', $selectedChannelId);
+            }
+        });
 
         $totalMessages = (clone $msgQuery)->count();
         $inboundMessages = (clone $msgQuery)->where('direction', 'inbound')->count();
@@ -145,14 +147,22 @@ class DashboardController extends Controller
                 'total_messages' => $totalMessages,
                 'inbound_messages' => $inboundMessages,
                 'outbound_messages' => $outboundMessages,
+                'today_sent_messages' => (clone $msgQuery)->where('direction', 'outbound')->whereDate('created_at', today())->count(),
+                'total_contacts' => $org ? \App\Modules\Crm\Models\Contact::where('organization_id', $org->id)->count() : 0,
+                'approved_templates' => collect($metaTemplates)->where('status', 'APPROVED')->count(),
+                'crm_conversions' => $totalConvs,
                 'active_24h' => $activeWindowConvs,
                 'total_conversations' => $totalConvs,
                 'templates_count' => count($metaTemplates),
                 'bot_flows_count' => $botFlows->count(),
             ],
+            'planName' => $org?->subscription_plan ?: 'Annual Business Plan',
+            'planExpiresAt' => $org?->subscription_expires_at ? $org->subscription_expires_at->format('d M Y') : null,
             'recentConversations' => $conversations,
             'metaTemplates' => $metaTemplates,
             'botFlows' => $botFlows,
+            'isSubscriptionActive' => (bool) $org?->isSubscriptionActive(),
+            'subscriptionStatus' => $org ? $org->subscriptionStatus() : 'pending',
         ]);
     }
 }

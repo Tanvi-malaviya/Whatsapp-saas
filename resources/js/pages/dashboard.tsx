@@ -22,11 +22,20 @@ import {
     Activity,
     ArrowUpRight,
     Layers,
+    CreditCard,
+    Crown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { dashboard } from '@/routes';
 
 interface DashboardProps {
@@ -54,6 +63,10 @@ interface DashboardProps {
         total_messages: number;
         inbound_messages: number;
         outbound_messages: number;
+        today_sent_messages?: number;
+        total_contacts?: number;
+        approved_templates?: number;
+        crm_conversions?: number;
         active_24h: number;
         total_conversations: number;
         templates_count: number;
@@ -84,6 +97,10 @@ interface DashboardProps {
         status: string;
         description: string;
     }>;
+    isSubscriptionActive?: boolean;
+    subscriptionStatus?: string;
+    planName?: string;
+    planExpiresAt?: string | null;
 }
 
 export default function Dashboard({
@@ -94,6 +111,10 @@ export default function Dashboard({
         total_messages: 0,
         inbound_messages: 0,
         outbound_messages: 0,
+        today_sent_messages: 0,
+        total_contacts: 0,
+        approved_templates: 0,
+        crm_conversions: 0,
         active_24h: 0,
         total_conversations: 0,
         templates_count: 0,
@@ -102,6 +123,10 @@ export default function Dashboard({
     recentConversations = [],
     metaTemplates = [],
     botFlows = [],
+    isSubscriptionActive = false,
+    subscriptionStatus = 'pending',
+    planName = 'Annual Business Plan',
+    planExpiresAt = null,
 }: DashboardProps) {
     const { tenant } = usePage().props as any;
     const currentOrg = tenant?.current || {
@@ -111,6 +136,7 @@ export default function Dashboard({
         timezone: 'Asia/Kolkata',
     };
 
+    const [showPlanModal, setShowPlanModal] = useState(!isSubscriptionActive || subscriptionStatus === 'pending');
     const [copiedField, setCopiedField] = useState<string | null>(null);
     const defaultPhone = channel?.phone ? channel.phone.replace(/[^0-9]/g, '') : '916352709531';
     const [qrPhone, setQrPhone] = useState(defaultPhone);
@@ -129,47 +155,7 @@ export default function Dashboard({
         <>
             <Head title={`Dashboard - ${currentOrg.name} | WhatsApp Business SaaS`} />
 
-            <div className="flex flex-1 flex-col gap-3.5 p-3.5 sm:p-5 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden font-sans">
-                {/* 1. Compact Workspace Status & Quick Action Bar */}
-                <div className="relative overflow-hidden rounded-xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-slate-900/5 p-3.5 sm:p-4 shadow-sm backdrop-blur-md">
-                    <div className="absolute -top-12 -right-12 size-40 rounded-full bg-emerald-500/10 blur-2xl pointer-events-none" />
-                    <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                <span className="size-2 rounded-full bg-emerald-500 animate-ping" />
-                                Meta Cloud v22.0
-                            </span>
-                            <p className="text-xs text-muted-foreground">
-                                Workspace: <span className="text-foreground font-semibold">/{currentOrg.slug || 'sathwara-infotech'}</span> • Region: <span className="text-foreground font-medium">{currentOrg.timezone || 'Asia/Kolkata'}</span>
-                            </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 text-xs font-semibold px-3 gap-1.5 border-border hover:bg-muted/80 shadow-2xs"
-                                asChild
-                            >
-                                <Link href="/inbox">
-                                    <MessageSquare className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                                    Shared Inbox
-                                </Link>
-                            </Button>
-                            <Button
-                                size="sm"
-                                className="h-8 text-xs font-semibold px-3.5 gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-600/20"
-                                asChild
-                            >
-                                <Link href="/campaigns">
-                                    <Send className="size-3.5" />
-                                    New Broadcast
-                                </Link>
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-
+            <div className="flex flex-1 flex-col gap-3.5 p-3.5 sm:p-5 w-full min-w-0 overflow-x-clip font-sans">
                 {/* Multi-Number Filter Bar */}
                 {channels && channels.length > 0 && (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-card border border-border/70 shadow-2xs min-w-0">
@@ -221,91 +207,134 @@ export default function Dashboard({
                     </div>
                 )}
 
-                {/* 2. Four Luxury KPI Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {/* KPI 1 */}
-                    <div className="group relative overflow-hidden rounded-xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.07] via-card to-card p-3.5 shadow-2xs hover:shadow-md hover:border-emerald-500/40 transition-all duration-300">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Total Messages
-                            </span>
-                            <div className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20 group-hover:scale-110 transition-transform">
-                                <MessageSquare className="size-3.5" />
+                {/* Greeting Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <p className="text-xs font-semibold text-[#0d9466]">
+                            {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+                        </p>
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mt-0.5">
+                            {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening'}, {currentOrg.name || 'Workspace'}
+                        </h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            {metrics.active_24h ?? 0} chats are waiting for a reply.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <Button variant="outline" size="sm" className="h-9 px-3.5 text-xs font-semibold rounded-lg" asChild>
+                            <Link href="/inbox">Open inbox</Link>
+                        </Button>
+                        <Button size="sm" className="h-9 px-4 text-xs font-semibold bg-[#0d9466] hover:bg-[#0a7a54] text-white rounded-lg gap-1.5" asChild>
+                            <Link href="/campaigns">
+                                <Send className="size-3.5" />
+                                New broadcast
+                            </Link>
+                        </Button>
+                    </div>
+                </div>
+
+                {/* Dark Green Setup Checklist Banner */}
+                {(() => {
+                    const steps = [
+                        { label: 'Numbers connected', done: channels.length > 0, href: '/whatsapp/connect' },
+                        { label: 'Webhook live', done: channels.some((c) => c.status === 'connected'), href: '/whatsapp/connect' },
+                        { label: 'Contacts imported', done: (metrics.total_contacts ?? 0) > 0, href: '/contacts' },
+                        { label: 'Get a template approved', done: (metrics.approved_templates ?? 0) > 0, href: '/templates' },
+                        { label: 'Turn on AI agent', done: (metrics.bot_flows_count ?? 0) > 0, href: '/ai-agent' },
+                        { label: 'Connect Instagram', done: false, href: '/instagram/channels' },
+                    ];
+                    const doneCount = steps.filter((s) => s.done).length;
+                    const pct = Math.round((doneCount / steps.length) * 100);
+                    return (
+                        <div className="rounded-xl bg-[#0b2e22] text-white p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div className="space-y-2 lg:max-w-sm">
+                                <h3 className="text-sm font-bold">
+                                    Finish setting up — {doneCount} of {steps.length} done
+                                </h3>
+                                <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+                                    <div className="h-full rounded-full bg-[#10b981] transition-all" style={{ width: `${pct}%` }} />
+                                </div>
+                                <p className="text-[11px] text-emerald-100/75 leading-relaxed">
+                                    Approved templates unlock broadcasts. Turn on the AI agent to answer 24×7.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {steps.map((step, i) => (
+                                    <Link
+                                        key={step.label}
+                                        href={step.href}
+                                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                                            step.done
+                                                ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                                                : 'bg-white/10 hover:bg-white/15 text-white/90 border border-white/10'
+                                        }`}
+                                    >
+                                        {step.done ? (
+                                            <CheckCircle2 className="size-3.5 text-emerald-400 shrink-0" />
+                                        ) : (
+                                            <span className="size-4 rounded-full bg-white/15 text-[10px] font-bold flex items-center justify-center shrink-0">
+                                                {i + 1}
+                                            </span>
+                                        )}
+                                        <span>{step.label}</span>
+                                    </Link>
+                                ))}
                             </div>
                         </div>
-                        <div className="mt-2 flex items-baseline justify-between">
-                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.total_messages}</span>
-                            <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                                100% Synced
+                    );
+                })()}
+
+                {/* 4 Clean KPI Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+                        <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-medium text-muted-foreground">Messages this month</span>
+                            <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                100% synced
                             </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1.5 font-medium">
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{metrics.inbound_messages} Inbound</span>
-                            <span>•</span>
-                            <span>{metrics.outbound_messages} Outbound</span>
+                        <p className="text-2xl font-bold text-foreground mt-2 tabular-nums">{metrics.total_messages ?? 0}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                            {metrics.inbound_messages ?? 0} received · {metrics.outbound_messages ?? 0} sent
                         </p>
                     </div>
 
-                    {/* KPI 2 */}
-                    <div className="group relative overflow-hidden rounded-xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/[0.07] via-card to-card p-3.5 shadow-2xs hover:shadow-md hover:border-cyan-500/40 transition-all duration-300">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Active 24h Window
-                            </span>
-                            <div className="flex size-7 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 ring-1 ring-cyan-500/20 group-hover:scale-110 transition-transform">
-                                <Clock className="size-3.5" />
-                            </div>
-                        </div>
-                        <div className="mt-2 flex items-baseline justify-between">
-                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.active_24h}</span>
-                            <span className="rounded-md bg-cyan-500/10 px-1.5 py-0.5 text-[10px] font-bold text-cyan-700 dark:text-cyan-300">
-                                Free Sessions
+                    <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+                        <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-medium text-muted-foreground">Open 24h windows</span>
+                            <span className="rounded-md bg-blue-500/15 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:text-blue-400">
+                                Reply free
                             </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1 font-medium">
-                            {metrics.total_conversations} total lifetime customer threads
+                        <p className="text-2xl font-bold text-foreground mt-2 tabular-nums">{metrics.active_24h ?? 0}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                            Free replies · {metrics.total_conversations ?? 0} chats total
                         </p>
                     </div>
 
-                    {/* KPI 3 */}
-                    <div className="group relative overflow-hidden rounded-xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.07] via-card to-card p-3.5 shadow-2xs hover:shadow-md hover:border-purple-500/40 transition-all duration-300">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Meta Templates
-                            </span>
-                            <div className="flex size-7 items-center justify-center rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 ring-1 ring-purple-500/20 group-hover:scale-110 transition-transform">
-                                <FileText className="size-3.5" />
-                            </div>
-                        </div>
-                        <div className="mt-2 flex items-baseline justify-between">
-                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.templates_count}</span>
-                            <span className="rounded-md bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300">
-                                Meta Approved
+                    <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+                        <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-medium text-muted-foreground">Approved templates</span>
+                            <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                                Action
                             </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1 font-medium">
-                            Ready for High-Volume Campaigns
+                        <p className="text-2xl font-bold text-foreground mt-2 tabular-nums">{metrics.approved_templates ?? metrics.templates_count ?? 0}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                            Needed to start broadcasts
                         </p>
                     </div>
 
-                    {/* KPI 4 */}
-                    <div className="group relative overflow-hidden rounded-xl border border-amber-500/20 bg-gradient-to-br from-amber-500/[0.07] via-card to-card p-3.5 shadow-2xs hover:shadow-md hover:border-amber-500/40 transition-all duration-300">
-                        <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                                Bot Automation
-                            </span>
-                            <div className="flex size-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20 group-hover:scale-110 transition-transform">
-                                <Zap className="size-3.5" />
-                            </div>
-                        </div>
-                        <div className="mt-2 flex items-baseline justify-between">
-                            <span className="text-2xl font-extrabold tracking-tight text-foreground">{metrics.bot_flows_count}</span>
-                            <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                                Active Rule
+                    <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+                        <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-medium text-muted-foreground">Active automations</span>
+                            <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                                Action
                             </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1 font-medium">
-                            Instant AI & keyword responders
+                        <p className="text-2xl font-bold text-foreground mt-2 tabular-nums">{metrics.bot_flows_count ?? 0}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                            Bots, keywords and AI agent
                         </p>
                     </div>
                 </div>
@@ -344,56 +373,55 @@ export default function Dashboard({
                                 <TabsContent value="overview" className="m-0 p-0">
                                     {recentConversations.length > 0 ? (
                                         <div className="divide-y divide-border/60">
-                                            {recentConversations.map((chat, idx) => (
-                                                <div
-                                                    key={chat.id}
-                                                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/30 transition-colors"
-                                                >
-                                                    <div className="flex items-start gap-3 min-w-0">
-                                                        <div className={`flex size-9 shrink-0 items-center justify-center rounded-xl font-bold text-xs uppercase text-white shadow-xs ${
-                                                            idx % 2 === 0
-                                                                ? 'bg-gradient-to-br from-emerald-500 to-teal-700'
-                                                                : 'bg-gradient-to-br from-blue-600 to-indigo-700'
-                                                        }`}>
-                                                            {(chat.name || chat.phone).slice(0, 2)}
+                                            {recentConversations.map((chat, idx) => {
+                                                const isClosed = chat.windowRemaining === 'Closed';
+                                                return (
+                                                    <div
+                                                        key={chat.id}
+                                                        className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/30 transition-colors"
+                                                    >
+                                                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                                                            <div className={`flex size-9 shrink-0 items-center justify-center rounded-lg font-bold text-xs uppercase ${
+                                                                idx % 2 === 0
+                                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                                                    : 'bg-blue-500/15 text-blue-700 dark:text-blue-400'
+                                                            }`}>
+                                                                {(chat.name || chat.phone).slice(0, 2)}
+                                                            </div>
+                                                            <div className="min-w-0 flex-1">
+                                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                                    <span className="text-xs font-bold text-foreground truncate max-w-[160px]">{chat.name}</span>
+                                                                    <span className="text-[11px] text-muted-foreground">{chat.phone}</span>
+                                                                    <span className="text-[11px] text-muted-foreground">· {chat.time}</span>
+                                                                </div>
+                                                                <p className="text-xs text-muted-foreground truncate mt-0.5">
+                                                                    {chat.lastMessage}
+                                                                </p>
+                                                            </div>
                                                         </div>
-                                                        <div className="min-w-0 space-y-1">
-                                                            <div className="flex items-center gap-2 flex-wrap">
-                                                                <span className="text-xs font-bold text-foreground truncate max-w-[170px]">{chat.name}</span>
-                                                                <span className="text-[11px] font-mono text-muted-foreground">{chat.phone}</span>
-                                                                <span className="text-[10px] text-muted-foreground">• {chat.time}</span>
-                                                            </div>
-                                                            <div className="rounded-md border border-border/60 bg-muted/30 px-2.5 py-1 text-xs text-foreground/90 font-medium line-clamp-1 border-l-2 border-l-emerald-500">
-                                                                "{chat.lastMessage}"
-                                                            </div>
-                                                            <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                                                                <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                                                                    {chat.intent}
-                                                                </span>
-                                                                <span className="rounded bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400">
-                                                                    24h Window: {chat.windowRemaining}
-                                                                </span>
-                                                                {chat.status === 'resolved' ? (
-                                                                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                                                                        Resolved
-                                                                    </span>
-                                                                ) : (
-                                                                    <span className="rounded bg-teal-500/15 px-2 py-0.5 text-[10px] font-bold text-teal-700 dark:text-teal-300">
-                                                                        Open
-                                                                    </span>
-                                                                )}
-                                                            </div>
+
+                                                        <div className="flex items-center gap-2 shrink-0">
+                                                            <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${
+                                                                isClosed
+                                                                    ? 'bg-muted text-muted-foreground'
+                                                                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                                            }`}>
+                                                                {isClosed ? 'Window closed' : `${chat.windowRemaining} left`}
+                                                            </span>
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                className="h-7 px-2.5 text-xs font-semibold rounded-lg"
+                                                                asChild
+                                                            >
+                                                                <Link href={`/inbox?phone=${encodeURIComponent(chat.phone)}`}>
+                                                                    {isClosed ? 'Send template' : 'Reply'}
+                                                                </Link>
+                                                            </Button>
                                                         </div>
                                                     </div>
-
-                                                    <Button size="sm" variant="outline" className="h-7 text-xs font-semibold px-2.5 shrink-0 border-border hover:bg-emerald-500 hover:text-white hover:border-emerald-500 transition-colors gap-1.5" asChild>
-                                                        <Link href="/inbox">
-                                                            <MessageCircle className="size-3.5" />
-                                                            Reply
-                                                        </Link>
-                                                    </Button>
-                                                </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     ) : (
                                         <div className="flex flex-col items-center justify-center p-8 text-center space-y-2">
@@ -477,7 +505,7 @@ export default function Dashboard({
                     </div>
 
                     {/* RIGHT COLUMN: Official Meta Channel Widget & Test QR (4 cols) */}
-                    <div className="lg:col-span-4 space-y-3.5">
+                    <div className="lg:col-span-4 space-y-3.5 lg:sticky lg:top-4">
                         {/* 1. Official Verified Meta Channel Passport */}
                         {channel ? (
                             <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/[0.08] to-card p-4 shadow-sm space-y-3">
@@ -501,16 +529,6 @@ export default function Dashboard({
                                 </div>
 
                                 <div className="space-y-2 text-xs">
-                                    <div className="flex items-center justify-between border-b border-border/40 pb-1.5">
-                                        <span className="text-muted-foreground">Account Health:</span>
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">
-                                                Quality: {channel.quality}
-                                            </span>
-                                            <span className="text-[10px] text-muted-foreground font-semibold">{channel.tier}</span>
-                                        </div>
-                                    </div>
-
                                     <div className="flex items-center justify-between border-b border-border/40 pb-1.5 font-mono">
                                         <span className="text-muted-foreground font-sans">Phone ID:</span>
                                         <div className="flex items-center gap-1.5">
@@ -554,6 +572,42 @@ export default function Dashboard({
                                 </Button>
                             </div>
                         )}
+
+                        {/* Sales Pipeline Card */}
+                        <div className="rounded-xl border border-border/80 bg-card p-4 shadow-sm space-y-3">
+                            <h3 className="text-sm font-bold text-foreground">Sales pipeline</h3>
+                            <div className="space-y-2.5">
+                                {[
+                                    { label: 'New lead', count: metrics.crm_conversions ?? metrics.total_conversations, color: 'bg-blue-500' },
+                                    { label: 'Qualified', count: 0, color: 'bg-purple-500' },
+                                    { label: 'Proposal sent', count: 0, color: 'bg-amber-500' },
+                                    { label: 'Deal won', count: 0, color: 'bg-emerald-500' },
+                                ].map((stage) => {
+                                    const max = Math.max(metrics.crm_conversions ?? metrics.total_conversations, 1);
+                                    const pct = Math.min(100, Math.round((stage.count / max) * 100));
+                                    return (
+                                        <div key={stage.label} className="space-y-1">
+                                            <div className="flex items-center justify-between text-xs">
+                                                <span className="font-medium text-foreground">{stage.label}</span>
+                                                <span className="font-bold text-foreground">{stage.count}</span>
+                                            </div>
+                                            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                                                <div
+                                                    className={`h-full rounded-full ${stage.color} transition-all`}
+                                                    style={{ width: `${pct}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <Link
+                                href="/crm/pipeline"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 pt-1"
+                            >
+                                Open lead pipeline →
+                            </Link>
+                        </div>
 
                         {/* 2. Interactive Test QR & Click-to-Chat Widget */}
                         <div className="rounded-xl border border-border/80 bg-card p-4 shadow-sm text-center space-y-3">
@@ -605,6 +659,78 @@ export default function Dashboard({
                     </div>
                 </div>
             </div>
+
+            {/* Purchase Plan Popup Modal (Shown when subscription is pending) */}
+            <Dialog open={showPlanModal} onOpenChange={setShowPlanModal}>
+                <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-lg p-6">
+                    <DialogHeader className="text-center sm:text-left">
+                        <div className="flex items-center gap-2 mb-1">
+                            <div className="flex size-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
+                                <Crown className="size-5" />
+                            </div>
+                            <Badge variant="outline" className="text-[10px] font-bold border-amber-500/30 text-amber-600 uppercase tracking-wider">
+                                Welcome Offer
+                            </Badge>
+                        </div>
+                        <DialogTitle className="text-lg font-bold text-foreground">
+                            Activate Your WhatsApp Business Plan
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-muted-foreground pt-1 leading-relaxed">
+                            Unlock official Meta WhatsApp Cloud API connectivity, unlimited inbound customer chats, automated bot flows, and high-volume broadcasts for your business.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="my-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-2.5">
+                        <div className="flex items-baseline justify-between">
+                            <span className="text-xs font-bold text-foreground uppercase tracking-wider">Annual Business Plan</span>
+                            <div className="text-right">
+                                <span className="text-xl font-extrabold text-foreground">₹9,999</span>
+                                <span className="text-[11px] text-muted-foreground"> / year</span>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-foreground/90 pt-1">
+                            <div className="flex items-center gap-1.5">
+                                <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                                <span>Meta Cloud API Integration</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                                <span>Unlimited Inbound Chats</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                                <span>Broadcasts &amp; CSV Uploads</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                                <span>AI Bot &amp; Flow Builder</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowPlanModal(false)}
+                            className="flex-1 h-9 text-xs font-medium cursor-pointer"
+                        >
+                            Explore Dashboard First
+                        </Button>
+                        <Button
+                            asChild
+                            size="sm"
+                            className="flex-1 h-9 text-xs bg-[#47b672] hover:bg-[#3ca062] text-white font-semibold cursor-pointer shadow-xs gap-1.5"
+                        >
+                            <Link href="/subscription">
+                                <CreditCard className="size-3.5" />
+                                Purchase Plan Now
+                            </Link>
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

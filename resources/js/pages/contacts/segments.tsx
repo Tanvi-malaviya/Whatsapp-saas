@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
     Layers,
     Plus,
@@ -85,7 +85,8 @@ export default function ContactSegments({
     templates = [],
     channel,
 }: Props) {
-    const [searchQuery, setSearchQuery] = useState('');
+    const { url } = usePage();
+    const searchQuery = new URLSearchParams(url.split('?')[1] || '').get('search') || '';
     const [segments, setSegments] = useState<SegmentItem[]>(initialSegments);
 
     // Create Modal state
@@ -353,14 +354,14 @@ export default function ContactSegments({
             )}
 
             <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6 min-w-0">
-                {/* Compact Action Toolbar */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/60 pb-3.5">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <Badge variant="outline" className="text-xs bg-[#47b672]/10 text-[#28804c] dark:text-[#52c480] border-[#47b672]/30">
-                            {segments.length} Audiences
-                        </Badge>
-                        <p className="text-xs text-muted-foreground">
-                            Target specific groups of real contacts based on opt-in consent, pipeline stage, and activity.
+                {/* Page Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                            Segments
+                        </h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            Ready-made groups of contacts that update by themselves. Pick one to broadcast to.
                         </p>
                     </div>
 
@@ -368,141 +369,147 @@ export default function ContactSegments({
                         <Button
                             size="sm"
                             onClick={() => setIsCreateOpen(true)}
-                            className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs h-9 px-3.5 shadow-xs"
+                            className="bg-[#0d9466] hover:bg-[#0a7a54] text-white text-xs font-semibold h-9 px-4 rounded-lg shadow-xs cursor-pointer"
                         >
                             <Plus className="size-3.5 mr-1.5" />
-                            Create Segment
+                            Create segment
                         </Button>
                     </div>
                 </div>
 
-                {/* Search Bar & Summary */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="relative w-full max-w-sm">
-                        <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-                        <Input
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search real segments by name, stage, tag..."
-                            className="pl-8 text-xs"
-                        />
-                    </div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-2">
-                        <span className="inline-flex size-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Total Workspace Contacts: <span className="font-semibold text-foreground">{totalContacts}</span>
-                    </div>
+                {/* Summary */}
+                <div className="flex items-center justify-end gap-2.5 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 text-[11px] font-semibold">
+                        {segments.length} segments
+                    </span>
+                    <span>
+                        <span className="font-medium text-foreground">{totalContacts}</span> contacts in total
+                    </span>
                 </div>
 
                 {/* Segments Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {filteredSegments.map((seg) => (
-                        <div
-                            key={seg.id}
-                            className="rounded-xl border border-border/80 bg-card p-3.5 hover:border-[#47b672]/60 hover:shadow-sm transition-all duration-150 flex flex-col justify-between gap-2.5"
-                        >
-                            {/* Top Row: Name, Badge, Count & Description */}
-                            <div className="space-y-1">
-                                <div className="flex items-start justify-between gap-2">
-                                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                                        <h3 className="text-sm font-semibold text-foreground truncate">
-                                            {seg.name}
-                                        </h3>
-                                        {seg.isSystem ? (
-                                            <Badge variant="secondary" className="text-[10px] font-medium py-0 px-1.5 h-4 bg-muted text-muted-foreground border border-border/40 shrink-0">
-                                                Auto
-                                            </Badge>
-                                        ) : (
-                                            <Badge variant="outline" className="text-[10px] font-medium py-0 px-1.5 h-4 border-[#47b672]/40 text-[#28804c] dark:text-[#52c480] bg-emerald-500/5 shrink-0">
-                                                Custom
-                                            </Badge>
-                                        )}
-                                    </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {filteredSegments.map((seg, idx) => {
+                        const countColors = [
+                            'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+                            'bg-blue-500/15 text-blue-700 dark:text-blue-400',
+                            'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+                            'bg-purple-500/15 text-purple-700 dark:text-purple-400',
+                            'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+                            'bg-slate-500/15 text-slate-600 dark:text-slate-400',
+                        ];
+                        const countBoxClass =
+                            seg.count === 0 && seg.filterType === 'opt_out'
+                                ? 'bg-slate-500/15 text-slate-600 dark:text-slate-400'
+                                : countColors[idx % countColors.length];
 
+                        return (
+                            <div
+                                key={seg.id}
+                                className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 hover:border-emerald-500/50 hover:shadow-xs transition-all duration-150 flex flex-col justify-between gap-4"
+                            >
+                                {/* Top Section: Count Box + Title, Description & Rule Pills */}
+                                <div className="flex items-start gap-3.5">
                                     <button
                                         type="button"
                                         onClick={() => handleOpenPreview(seg)}
-                                        className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors px-2.5 py-0.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0 cursor-pointer"
+                                        className={`size-10 rounded-lg flex items-center justify-center text-base font-bold shrink-0 cursor-pointer transition-transform hover:scale-105 ${countBoxClass}`}
                                         title="Click to view contacts in this segment"
                                     >
-                                        <Users className="size-3" />
-                                        <span>{seg.count}</span>
+                                        {seg.count}
                                     </button>
-                                </div>
 
-                                <p className="text-xs text-muted-foreground line-clamp-1">
-                                    {seg.description}
-                                </p>
-                            </div>
+                                    <div className="min-w-0 flex-1 space-y-2">
+                                        <div>
+                                            <h3 className="text-sm font-bold text-foreground truncate">
+                                                {seg.name}
+                                            </h3>
+                                            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                                                {seg.description}
+                                            </p>
+                                        </div>
 
-                            {/* Middle Row: Rule & Tags */}
-                            <div className="space-y-2">
-                                <div className="rounded-md bg-muted/40 px-2.5 py-1 text-[11px] font-mono text-muted-foreground flex items-center justify-between border border-border/30">
-                                    <div className="truncate flex items-center gap-1.5 min-w-0">
-                                        <span className="font-semibold text-foreground text-[10px] uppercase tracking-wider shrink-0">Rule:</span>
-                                        <span className="truncate">{seg.criteria}</span>
-                                    </div>
-                                    <span className="text-[10px] text-muted-foreground/70 shrink-0 ml-2 font-sans">
-                                        {seg.updatedAt}
-                                    </span>
-                                </div>
-
-                                {seg.tags && seg.tags.length > 0 && (
-                                    <div className="flex flex-wrap gap-1">
-                                        {seg.tags.map((t, i) => (
-                                            <span key={i} className="inline-flex items-center gap-1 rounded bg-muted/70 px-1.5 py-0.5 text-[10px] text-muted-foreground font-medium border border-border/30">
-                                                <Tag className="size-2.5 text-muted-foreground/70" />
-                                                {t}
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="inline-flex items-center rounded-md bg-muted/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                                Rule: {seg.criteria}
                                             </span>
-                                        ))}
+                                            {seg.isSystem ? (
+                                                <span className="inline-flex items-center rounded-md bg-muted/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                                    Auto-updates
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                                                    Custom
+                                                </span>
+                                            )}
+                                            {seg.tags &&
+                                                seg.tags.map((t, i) => (
+                                                    <span
+                                                        key={i}
+                                                        className="inline-flex items-center gap-1 rounded-md bg-muted/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                                                    >
+                                                        <Tag className="size-2.5 opacity-70" />
+                                                        {t}
+                                                    </span>
+                                                ))}
+                                        </div>
                                     </div>
-                                )}
-                            </div>
-
-                            {/* Bottom Row: Last Broadcast & Actions */}
-                            <div className="flex items-center justify-between pt-2 border-t border-border/50 text-xs">
-                                <div className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
-                                    <Clock className="size-3 text-muted-foreground/70 shrink-0" />
-                                    <span>Broadcast: <span className="font-medium text-foreground">{seg.lastBroadcast}</span></span>
                                 </div>
 
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                    {!seg.isSystem && (
+                                {/* Bottom Row: Last Broadcast & Actions */}
+                                <div className="flex items-center justify-between gap-2 pt-3 border-t border-border/50 text-xs">
+                                    <span className="text-[11px] text-muted-foreground truncate">
+                                        Last broadcast: <span className="font-medium text-foreground/80">{seg.lastBroadcast}</span>
+                                    </span>
+
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        {!seg.isSystem && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-8 w-8 p-0 text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg shrink-0"
+                                                onClick={() => setDeletingSegment(seg)}
+                                                title="Delete custom segment"
+                                            >
+                                                <Trash2 className="size-3.5" />
+                                            </Button>
+                                        )}
+
                                         <Button
-                                            variant="ghost"
+                                            variant="outline"
                                             size="sm"
-                                            className="h-7 w-7 p-0 text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-md"
-                                            onClick={() => setDeletingSegment(seg)}
-                                            title="Delete custom segment"
+                                            className="h-8 px-3 text-xs font-medium border-border/80 hover:bg-muted text-foreground rounded-lg cursor-pointer"
+                                            onClick={() => handleOpenPreview(seg)}
+                                            title="View contacts in this segment"
                                         >
-                                            <Trash2 className="size-3.5" />
+                                            View
                                         </Button>
-                                    )}
 
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="h-7 px-2.5 text-xs border-border/80 hover:bg-muted text-foreground/80 hover:text-foreground gap-1 rounded-md"
-                                        onClick={() => handleOpenPreview(seg)}
-                                        title="View contacts in this segment"
-                                    >
-                                        <Eye className="size-3" />
-                                        <span>View</span>
-                                    </Button>
-
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        disabled={seg.count === 0}
-                                        onClick={() => handleOpenBroadcast(seg)}
-                                        className="h-7 px-3 text-xs bg-[#47b672] hover:bg-[#3ca062] text-white disabled:opacity-50 gap-1 cursor-pointer rounded-md font-medium shadow-2xs"
-                                    >
-                                        <Send className="size-3" />
-                                        <span>Broadcast</span>
-                                    </Button>
+                                        {seg.count > 0 ? (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                onClick={() => handleOpenBroadcast(seg)}
+                                                className="h-8 px-3.5 text-xs bg-[#0d9466] hover:bg-[#0a7a54] text-white cursor-pointer rounded-lg font-medium shadow-2xs"
+                                            >
+                                                Broadcast
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                disabled
+                                                className="h-8 px-3 text-xs text-muted-foreground border-border/70 rounded-lg font-medium opacity-70"
+                                            >
+                                                {seg.filterType === 'opt_out' ? 'Never messaged' : 'No contacts yet'}
+                                            </Button>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
 
                 {filteredSegments.length === 0 && (
@@ -514,34 +521,35 @@ export default function ContactSegments({
 
             {/* Launch In-Page Broadcast Modal */}
             <Dialog open={!!broadcastingSegment} onOpenChange={(open) => !open && setBroadcastingSegment(null)}>
-                <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <div className="flex items-center justify-between pr-4">
-                            <div className="flex items-center gap-2">
-                                <Send className="size-5 text-[#47b672]" />
-                                <div>
-                                    <DialogTitle className="text-base font-semibold">
+                <DialogContent className="w-[calc(100vw-1.25rem)] sm:max-w-xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+                    <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/70 shrink-0 pr-12 text-left">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pr-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <Send className="size-5 text-[#47b672] shrink-0" />
+                                <div className="min-w-0">
+                                    <DialogTitle className="text-sm sm:text-base font-semibold truncate">
                                         Broadcast to "{broadcastingSegment?.name}"
                                     </DialogTitle>
-                                    <DialogDescription className="text-xs text-muted-foreground">
+                                    <DialogDescription className="text-xs text-muted-foreground truncate">
                                         Send verified WhatsApp template message to contacts in this segment.
                                     </DialogDescription>
                                 </div>
                             </div>
-                            <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
+                            <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 self-start sm:self-auto shrink-0">
                                 {isLoadingBroadcastContacts ? 'Loading...' : `${broadcastContacts.length} Contacts`}
                             </Badge>
                         </div>
                     </DialogHeader>
 
                     {broadcastError && (
-                        <div className="flex items-center gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs">
+                        <div className="mx-4 mt-3 flex items-center gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs">
                             <AlertCircle className="size-4 shrink-0" />
                             <span>{broadcastError}</span>
                         </div>
                     )}
 
-                    <form onSubmit={handleSendBroadcast} className="space-y-4 py-1">
+                    <form onSubmit={handleSendBroadcast} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 min-h-0">
                         <div className="space-y-1">
                             <Label className="text-xs font-medium">Campaign Name</Label>
                             <Input
@@ -647,15 +655,16 @@ export default function ContactSegments({
                                 )}
                             </span>
                         </div>
+                        </div>
 
-                        <DialogFooter className="pt-2 border-t flex items-center justify-between sm:justify-between">
+                        <DialogFooter className="p-3 sm:p-4 border-t border-border/70 bg-card shrink-0 flex flex-row items-center justify-between sm:justify-between">
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
                                 disabled={isSendingBroadcast}
                                 onClick={() => setBroadcastingSegment(null)}
-                                className="text-xs"
+                                className="h-8 text-xs px-3"
                             >
                                 Cancel
                             </Button>
@@ -663,17 +672,17 @@ export default function ContactSegments({
                                 type="submit"
                                 size="sm"
                                 disabled={isSendingBroadcast || isLoadingBroadcastContacts || broadcastContacts.length === 0 || !selectedTemplate}
-                                className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs gap-1.5"
+                                className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs gap-1.5 h-8 px-3"
                             >
                                 {isSendingBroadcast ? (
                                     <>
                                         <Loader2 className="size-3.5 animate-spin" />
-                                        <span>Dispatching Broadcast...</span>
+                                        <span>Dispatching...</span>
                                     </>
                                 ) : (
                                     <>
                                         <Send className="size-3.5" />
-                                        <span>Send WhatsApp Broadcast</span>
+                                        <span>Send Broadcast</span>
                                     </>
                                 )}
                             </Button>
@@ -684,27 +693,27 @@ export default function ContactSegments({
 
             {/* View Contacts in Segment Dialog */}
             <Dialog open={!!previewSegment} onOpenChange={(open) => !open && setPreviewSegment(null)}>
-                <DialogContent className="sm:max-w-xl">
-                    <DialogHeader>
-                        <div className="flex items-center justify-between gap-3 pr-4">
-                            <div className="flex items-center gap-2">
-                                <Users className="size-5 text-[#47b672]" />
-                                <div>
-                                    <DialogTitle className="text-base font-semibold">
+                <DialogContent className="w-[calc(100vw-1.25rem)] sm:max-w-xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden">
+                    <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/70 shrink-0 pr-12 text-left">
+                        <div className="flex items-center justify-between gap-3 pr-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <Users className="size-5 text-[#47b672] shrink-0" />
+                                <div className="min-w-0">
+                                    <DialogTitle className="text-sm sm:text-base font-semibold truncate">
                                         {previewSegment?.name}
                                     </DialogTitle>
-                                    <DialogDescription className="text-xs text-muted-foreground">
+                                    <DialogDescription className="text-xs text-muted-foreground truncate">
                                         Rule: {previewSegment?.criteria}
                                     </DialogDescription>
                                 </div>
                             </div>
-                            <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
+                            <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 shrink-0">
                                 {previewContacts.length} Contacts
                             </Badge>
                         </div>
                     </DialogHeader>
 
-                    <div className="max-h-[360px] overflow-y-auto py-2">
+                    <div className="flex-1 overflow-y-auto p-4 sm:p-5 py-2 min-h-0">
                         {isLoadingPreview ? (
                             <div className="flex flex-col items-center justify-center py-10 text-muted-foreground gap-2">
                                 <Loader2 className="size-6 animate-spin text-[#47b672]" />
@@ -751,13 +760,13 @@ export default function ContactSegments({
                         )}
                     </div>
 
-                    <DialogFooter className="flex items-center justify-between sm:justify-between pt-2 border-t">
+                    <DialogFooter className="p-3 sm:p-4 border-t border-border/70 bg-card shrink-0 flex flex-row items-center justify-between sm:justify-between">
                         <Button
                             type="button"
                             variant="outline"
                             size="sm"
                             onClick={() => setPreviewSegment(null)}
-                            className="text-xs"
+                            className="h-8 text-xs px-3"
                         >
                             Close
                         </Button>
@@ -771,10 +780,10 @@ export default function ContactSegments({
                                     setPreviewSegment(null);
                                     handleOpenBroadcast(target);
                                 }}
-                                className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs gap-1.5 cursor-pointer"
+                                className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs gap-1.5 h-8 px-3 cursor-pointer"
                             >
                                 <Send className="size-3" />
-                                <span>Broadcast to this Segment</span>
+                                <span>Broadcast</span>
                             </Button>
                         )}
                     </DialogFooter>
@@ -783,18 +792,19 @@ export default function ContactSegments({
 
             {/* Create Segment Dialog */}
             <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="text-sm font-semibold flex items-center gap-2">
-                            <Plus className="size-4 text-[#47b672]" />
-                            Create Real Audience Segment
+                <DialogContent className="w-[calc(100vw-1.25rem)] sm:max-w-md max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+                    <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border/70 shrink-0 pr-12 text-left">
+                        <DialogTitle className="text-sm sm:text-base font-semibold flex items-center gap-2 leading-snug">
+                            <Plus className="size-4 text-[#47b672] shrink-0" />
+                            <span>Create Real Audience Segment</span>
                         </DialogTitle>
-                        <DialogDescription className="text-xs">
+                        <DialogDescription className="text-xs text-muted-foreground mt-1 pr-1">
                             Define matching criteria to group real contacts for targeted campaigns.
                         </DialogDescription>
                     </DialogHeader>
 
-                    <form onSubmit={handleCreateSegment} className="space-y-3.5 py-2">
+                    <form onSubmit={handleCreateSegment} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 min-h-0">
                         <div className="space-y-1">
                             <Label className="text-xs font-medium">Segment Name *</Label>
                             <Input
@@ -879,15 +889,16 @@ export default function ContactSegments({
                                 className="text-xs"
                             />
                         </div>
+                        </div>
 
-                        <DialogFooter className="pt-2">
+                        <DialogFooter className="p-3 sm:p-4 border-t border-border/70 bg-card shrink-0 flex flex-row justify-end items-center gap-2.5">
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
                                 disabled={isCreating}
                                 onClick={() => setIsCreateOpen(false)}
-                                className="text-xs"
+                                className="h-8 text-xs px-3"
                             >
                                 Cancel
                             </Button>
@@ -895,7 +906,7 @@ export default function ContactSegments({
                                 type="submit"
                                 size="sm"
                                 disabled={isCreating}
-                                className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs gap-1.5"
+                                className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs gap-1.5 h-8 px-3"
                             >
                                 {isCreating ? (
                                     <>
@@ -916,15 +927,15 @@ export default function ContactSegments({
 
             {/* Delete Confirmation Dialog */}
             <Dialog open={!!deletingSegment} onOpenChange={(open) => !open && setDeletingSegment(null)}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <div className="flex items-center gap-3">
-                            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400">
+                <DialogContent className="w-[calc(100vw-1.25rem)] sm:max-w-md p-4 sm:p-5">
+                    <DialogHeader className="pr-8 text-left">
+                        <div className="flex items-start gap-3">
+                            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400 mt-0.5">
                                 <AlertTriangle className="size-5" />
                             </div>
-                            <div>
+                            <div className="space-y-1 min-w-0">
                                 <DialogTitle className="text-base font-semibold">Delete Segment?</DialogTitle>
-                                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                                <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
                                     Are you sure you want to remove <span className="font-semibold text-foreground">"{deletingSegment?.name}"</span>?
                                     Your actual contacts in the CRM will not be deleted.
                                 </DialogDescription>
@@ -932,14 +943,14 @@ export default function ContactSegments({
                         </div>
                     </DialogHeader>
 
-                    <DialogFooter className="flex flex-row justify-end items-center gap-3 pt-3 sm:gap-3">
+                    <DialogFooter className="flex flex-row justify-end items-center gap-2.5 pt-3 sm:gap-2.5">
                         <Button
                             type="button"
                             variant="outline"
                             size="sm"
                             disabled={isDeleting}
                             onClick={() => setDeletingSegment(null)}
-                            className="text-xs px-4"
+                            className="h-8 text-xs px-3"
                         >
                             Cancel
                         </Button>
@@ -949,7 +960,7 @@ export default function ContactSegments({
                             size="sm"
                             disabled={isDeleting}
                             onClick={handleConfirmDelete}
-                            className="text-xs gap-1.5 px-4"
+                            className="h-8 text-xs gap-1.5 px-3"
                         >
                             {isDeleting ? (
                                 <>

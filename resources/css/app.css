@@ -172,3 +172,13 @@
 .animate-shimmer {
     animation: liveShimmer 2.5s infinite;
 }
+
+/* Ensure Razorpay checkout overlay is always above all elements and interactive */
+.razorpay-container {
+    z-index: 2147483647 !important;
+    pointer-events: auto !important;
+}
+
+.razorpay-container iframe {
+    pointer-events: auto !important;
+}

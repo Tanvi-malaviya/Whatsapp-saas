@@ -18,6 +18,8 @@ class Conversation extends Model
     protected $fillable = [
         'organization_id',
         'channel_id',
+        'channel_type',
+        'ig_account_id',
         'contact_id',
         'unread_count',
         'bot_state',

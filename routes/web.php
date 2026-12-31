@@ -3,7 +3,9 @@
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return auth()->check() ? redirect(\App\Services\PanelNavigation::home(auth()->user())) : redirect()->route('login');
+    return auth()->check()
+        ? redirect(\App\Services\PanelNavigation::home(auth()->user()))
+        : view('landing');
 })->name('home');
 Route::inertia('/privacy', 'privacy')->name('privacy');
 Route::inertia('/terms', 'terms')->name('terms');
@@ -11,6 +13,13 @@ Route::inertia('/terms', 'terms')->name('terms');
 // Meta WhatsApp Cloud API Webhook Endpoints
 Route::get('/webhooks/meta', [\App\Modules\MetaConnection\Http\Controllers\MetaWebhookController::class, 'verify']);
 Route::post('/webhooks/meta', [\App\Modules\MetaConnection\Http\Controllers\MetaWebhookController::class, 'receive']);
+
+// Meta Instagram Reply Bot Webhook Endpoints
+Route::get('/webhooks/instagram', [\App\Modules\Instagram\Http\Controllers\InstagramWebhookController::class, 'verify']);
+Route::post('/webhooks/instagram', [\App\Modules\Instagram\Http\Controllers\InstagramWebhookController::class, 'receive']);
+
+// Instagram OAuth Callback (opens in popup)
+Route::get('/instagram/oauth/callback', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'callback'])->name('instagram.oauth.callback');
 
 Route::post('/webhooks/razorpay', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'webhook']);
 
@@ -51,6 +60,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('channels/{id}', [\App\Modules\MetaConnection\Http\Controllers\WhatsAppChannelController::class, 'show'])->name('channels.show');
     Route::get('whatsapp/channels/{id}', [\App\Modules\MetaConnection\Http\Controllers\WhatsAppChannelController::class, 'show'])->name('whatsapp.channels.show');
 
+    // Instagram Reply Bot Platform (Official Meta Instagram API)
+    Route::get('instagram/channels', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'index'])->name('instagram.channels.index');
+    Route::post('instagram/oauth/connect', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'connect'])->name('instagram.oauth.connect');
+    Route::post('instagram/settings', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'updateSettings'])->name('instagram.settings.update');
+    Route::post('instagram/channels/{id}/test', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'testMessage'])->name('instagram.channels.test');
+    Route::post('instagram/channels/{id}/toggle-bot', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'toggleBot'])->name('instagram.channels.toggle-bot');
+    Route::delete('instagram/channels/{id}', [\App\Modules\Instagram\Http\Controllers\InstagramAccountController::class, 'destroy'])->name('instagram.channels.destroy');
+
+    Route::get('instagram/automations', [\App\Modules\Instagram\Http\Controllers\InstagramAutomationController::class, 'index'])->name('instagram.automations.index');
+    Route::post('instagram/automations', [\App\Modules\Instagram\Http\Controllers\InstagramAutomationController::class, 'store'])->name('instagram.automations.store');
+    Route::post('instagram/automations/{id}/toggle', [\App\Modules\Instagram\Http\Controllers\InstagramAutomationController::class, 'toggle'])->name('instagram.automations.toggle');
+    Route::delete('instagram/automations/{id}', [\App\Modules\Instagram\Http\Controllers\InstagramAutomationController::class, 'destroy'])->name('instagram.automations.destroy');
+
     // Developers redirect to System Logs
     Route::get('developers', [\App\Http\Controllers\DeveloperController::class, 'index'])->name('developers.index');
     Route::post('developers/keys', [\App\Http\Controllers\DeveloperController::class, 'storeKey'])->name('developers.keys.store');
@@ -83,6 +105,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('users/{id}/toggle-agent', [\App\Http\Controllers\AdminController::class, 'toggleAgent'])->name('users.toggle-agent');
             Route::get('settings', [\App\Http\Controllers\AdminController::class, 'settings'])->name('settings');
             Route::post('settings', [\App\Http\Controllers\AdminController::class, 'updateSettings'])->name('settings.update');
+            Route::post('settings/test-email', [\App\Http\Controllers\AdminController::class, 'sendTestEmail'])->name('settings.test-email');
             Route::post('diagnostics/autofix', [\App\Http\Controllers\AdminController::class, 'autoFixDiagnostics'])->name('diagnostics.autofix');
             Route::get('diagnostics', [\App\Http\Controllers\AdminController::class, 'diagnosticsReport'])->name('diagnostics.index');
         });
@@ -248,6 +271,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // CRM & Segments
     Route::get('contacts', [\App\Modules\Crm\Http\Controllers\ContactController::class, 'index'])->name('contacts.index');
     Route::post('contacts', [\App\Modules\Crm\Http\Controllers\ContactController::class, 'store'])->name('contacts.store');
+    Route::post('contacts/labels', [\App\Modules\Crm\Http\Controllers\ContactController::class, 'saveLabel'])->name('contacts.labels.store');
+    Route::post('contacts/labels/delete', [\App\Modules\Crm\Http\Controllers\ContactController::class, 'deleteLabel'])->name('contacts.labels.delete');
+    Route::delete('contacts/labels', [\App\Modules\Crm\Http\Controllers\ContactController::class, 'deleteLabel'])->name('contacts.labels.destroy');
     Route::post('contacts/bulk', [\App\Modules\Crm\Http\Controllers\ContactController::class, 'bulk'])->name('contacts.bulk');
     Route::put('contacts/{id}', [\App\Modules\Crm\Http\Controllers\ContactController::class, 'update'])->name('contacts.update');
     Route::delete('contacts/{id}', [\App\Modules\Crm\Http\Controllers\ContactController::class, 'destroy'])->name('contacts.destroy');
@@ -513,7 +539,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('campaigns/broadcast', [\App\Modules\Campaigns\Http\Controllers\CampaignController::class, 'broadcast'])->name('campaigns.broadcast');
     Route::post('campaigns/{id}/pause', [\App\Modules\Campaigns\Http\Controllers\CampaignController::class, 'pause'])->name('campaigns.pause');
     Route::post('campaigns/{id}/resume', [\App\Modules\Campaigns\Http\Controllers\CampaignController::class, 'resume'])->name('campaigns.resume');
+    Route::post('campaigns/{id}/send-now', [\App\Modules\Campaigns\Http\Controllers\CampaignController::class, 'sendNow'])->name('campaigns.send-now');
     Route::post('campaigns/{id}/cancel', [\App\Modules\Campaigns\Http\Controllers\CampaignController::class, 'cancel'])->name('campaigns.cancel');
+    Route::delete('campaigns/{id}', [\App\Modules\Campaigns\Http\Controllers\CampaignController::class, 'destroy'])->name('campaigns.destroy');
     Route::get('campaigns/{id}/analytics', [\App\Modules\Campaigns\Http\Controllers\CampaignController::class, 'analytics'])->name('campaigns.analytics');
     Route::get('campaigns/{id}/export', [\App\Modules\Campaigns\Http\Controllers\CampaignController::class, 'export'])->name('campaigns.export');
     Route::get('campaigns/ads', function (\Illuminate\Http\Request $request) {
@@ -813,7 +841,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             'header' => 'nullable|string|max:60',
             'footer' => 'nullable|string|max:60',
             'template_name' => 'nullable|string',
+            'header_type' => 'nullable|string',
+            'header_format' => 'nullable|string',
             'header_url' => 'nullable|string',
+            'header_file' => 'nullable|file|max:16384',
             'video_file' => 'nullable|file|mimes:mp4,3gp|max:16384',
         ]);
 
@@ -830,49 +861,91 @@ Route::middleware(['auth', 'verified'])->group(function () {
         }
 
         $templateName = $validated['template_name'] ?? $id;
+        $headerType = strtoupper($request->input('header_type', $request->input('header_format', 'NONE')));
         $meta = $channel->metadata ?? [];
-        $mediaUpdated = false;
+        $components = [];
+        $headerHandle = null;
 
-        // 1. Process Video File Upload directly to Meta Media API and public storage
-        if ($request->hasFile('video_file')) {
-            $file = $request->file('video_file');
+        // 1. Process Media Header (VIDEO, IMAGE, DOCUMENT)
+        if (in_array($headerType, ['VIDEO', 'IMAGE', 'DOCUMENT'])) {
+            $uploadedFile = $request->file('header_file') ?? $request->file('video_file');
 
-            try {
-                // Upload directly to Meta WhatsApp Media API
-                $metaResp = \Illuminate\Support\Facades\Http::withToken($channel->access_token)
-                    ->timeout(60)
-                    ->attach('file', file_get_contents($file->getRealPath()), $file->getClientOriginalName(), ['Content-Type' => $file->getMimeType()])
-                    ->post("https://graph.facebook.com/v22.0/{$channel->phone_number_id}/media", [
-                        'messaging_product' => 'whatsapp',
-                        'type' => $file->getMimeType(),
+            if ($uploadedFile && $uploadedFile->isValid()) {
+                $defaultMime = $headerType === 'VIDEO' ? 'video/mp4' : ($headerType === 'IMAGE' ? 'image/jpeg' : 'application/pdf');
+                $mimeType = $uploadedFile->getMimeType() ?: $defaultMime;
+                $ext = $uploadedFile->getClientOriginalExtension() ?: ($headerType === 'VIDEO' ? 'mp4' : ($headerType === 'IMAGE' ? 'jpg' : 'pdf'));
+
+                // A. Save locally
+                $localPath = $uploadedFile->storeAs('template_media', $templateName . '_' . time() . '.' . $ext, 'public');
+                $localUrl = url('storage/' . $localPath);
+                $meta['template_media_urls'][$templateName] = $localUrl;
+
+                // B. Upload to Meta Resumable Upload API for review handle
+                $appId = config('services.meta.app_id', env('META_APP_ID', '1079349601748656'));
+                $fileContents = file_get_contents($uploadedFile->getRealPath());
+                $fileSize = strlen($fileContents);
+
+                $sessionResp = \Illuminate\Support\Facades\Http::withToken($channel->access_token)
+                    ->post("https://graph.facebook.com/v22.0/{$appId}/uploads", [
+                        'file_length' => $fileSize,
+                        'file_type' => $mimeType,
                     ]);
 
-                if ($metaResp->successful() && $metaResp->json('id')) {
-                    $meta['template_media_ids'][$templateName] = $metaResp->json('id');
-                } else {
-                    $err = $metaResp->json('error.error_data.details') ?? $metaResp->json('error.message') ?? 'Meta Media upload failed';
-                    return back()->withErrors(['message' => "Meta Media API Error: {$err}"]);
+                $uploadId = $sessionResp->json('id');
+                if ($uploadId) {
+                    $uploadResp = \Illuminate\Support\Facades\Http::withToken($channel->access_token)
+                        ->withHeaders([
+                            'file_offset' => 0,
+                            'Content-Type' => 'application/octet-stream',
+                        ])
+                        ->withBody($fileContents, 'application/octet-stream')
+                        ->post("https://graph.facebook.com/v22.0/{$uploadId}");
+
+                    $headerHandle = $uploadResp->json('h');
                 }
-            } catch (\Throwable $e) {
-                return back()->withErrors(['message' => 'Could not upload video to Meta: ' . $e->getMessage()]);
+
+                // C. Upload to WhatsApp Media API for fast instant dispatch
+                $mediaResp = \Illuminate\Support\Facades\Http::withToken($channel->access_token)
+                    ->attach('file', $fileContents, $uploadedFile->getClientOriginalName(), ['Content-Type' => $mimeType])
+                    ->post("https://graph.facebook.com/v22.0/{$channel->phone_number_id}/media", [
+                        'messaging_product' => 'whatsapp',
+                        'type' => $mimeType,
+                    ]);
+
+                if ($mediaResp->successful() && $mediaResp->json('id')) {
+                    $meta['template_media_ids'][$templateName] = $mediaResp->json('id');
+                }
+
+                $channel->update(['metadata' => $meta]);
+            } elseif (! empty($validated['header_url'])) {
+                $meta['template_media_urls'][$templateName] = trim($validated['header_url']);
+                unset($meta['template_media_ids'][$templateName]);
+                $channel->update(['metadata' => $meta]);
             }
 
-            // Also save locally in public storage
-            $localPath = $file->store('template_media', 'public');
-            $meta['template_media_urls'][$templateName] = url(\Illuminate\Support\Facades\Storage::url($localPath));
-            $mediaUpdated = true;
-        } elseif (! empty($validated['header_url'])) {
-            $meta['template_media_urls'][$templateName] = trim($validated['header_url']);
-            unset($meta['template_media_ids'][$templateName]);
-            $mediaUpdated = true;
+            $mediaHeaderComp = [
+                'type' => 'HEADER',
+                'format' => $headerType,
+            ];
+            if ($headerHandle) {
+                $mediaHeaderComp['example'] = [
+                    'header_handle' => [$headerHandle],
+                ];
+            } elseif (! empty($validated['header_url'])) {
+                $mediaHeaderComp['example'] = [
+                    'header_url' => [trim($validated['header_url'])],
+                ];
+            }
+            $components[] = $mediaHeaderComp;
+        } elseif ($headerType === 'TEXT' && ! empty($validated['header'])) {
+            $components[] = [
+                'type' => 'HEADER',
+                'format' => 'TEXT',
+                'text' => $validated['header'],
+            ];
         }
 
-        if ($mediaUpdated) {
-            $channel->update(['metadata' => $meta]);
-            \Illuminate\Support\Facades\Cache::forget("meta_templates_{$channel->waba_id}");
-        }
-
-        // Parse body variables ({{1}}, {{2}}...)
+        // 2. Parse body variables ({{1}}, {{2}}...)
         preg_match_all('/\{\{(\d+)\}\}/', $validated['body'], $matches);
         $bodyComponent = [
             'type' => 'BODY',
@@ -886,16 +959,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ];
         }
 
-        $components = [$bodyComponent];
+        $components[] = $bodyComponent;
 
-        if (! empty($validated['header'])) {
-            $components[] = [
-                'type' => 'HEADER',
-                'format' => 'TEXT',
-                'text' => $validated['header'],
-            ];
-        }
-
+        // 3. Footer component
         if (! empty($validated['footer'])) {
             $components[] = [
                 'type' => 'FOOTER',
@@ -905,32 +971,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         try {
             $resp = \Illuminate\Support\Facades\Http::withToken($channel->access_token)
-                ->timeout(15)
+                ->timeout(20)
                 ->post("https://graph.facebook.com/v22.0/{$id}", [
                     'components' => $components,
                 ]);
 
             if ($resp->successful() || $resp->json('success') === true) {
                 \Illuminate\Support\Facades\Cache::forget("meta_templates_{$channel->waba_id}");
-                return back()->with('success', "Template updated successfully! Meta is reviewing the updated template.");
-            }
-
-            if ($mediaUpdated) {
-                // Media (video/image) was updated and saved successfully even if Meta blocks approved text modification
-                return back()->with('success', "Video header updated successfully for template '{$templateName}'! Messages will now send with your new video.");
+                return back()->with('success', "Template '{$templateName}' updated in Meta! Per Meta policy, its status is now IN_REVIEW while Meta re-approves it.");
             }
 
             $userMsg = $resp->json('error.error_user_msg');
-            if ($userMsg && str_contains($userMsg, 'only be edited if they have been rejected')) {
-                $errMsg = "Meta Policy: Approved templates cannot be modified directly in Meta to prevent disrupting live campaigns. To update this message, please create a new version (e.g. name_v2).";
-            } else {
-                $errMsg = $userMsg ?? $resp->json('error.message') ?? 'Meta rejected template update.';
-            }
-            return back()->withErrors(['message' => $errMsg]);
+            $errMsg = $userMsg ?? $resp->json('error.error_data.details') ?? $resp->json('error.message') ?? 'Meta rejected template update.';
+            return back()->withErrors(['message' => "Meta Policy Error: {$errMsg}"]);
         } catch (\Throwable $e) {
-            if ($mediaUpdated) {
-                return back()->with('success', "Video header updated successfully for template '{$templateName}'! Messages will now send with your new video.");
-            }
             return back()->withErrors(['message' => 'Connection error: ' . $e->getMessage()]);
         }
     })->name('templates.update');
@@ -948,35 +1002,63 @@ Route::middleware(['auth', 'verified'])->group(function () {
             return back()->withErrors(['message' => 'Connected WhatsApp Channel is required.']);
         }
 
-        $metaDeleted = false;
-        try {
-            $resp = \Illuminate\Support\Facades\Http::withToken($channel->access_token)
-                ->timeout(10)
-                ->delete("https://graph.facebook.com/v22.0/{$channel->waba_id}/message_templates?name={$name}");
+        $templateId = $request->query('template_id');
+        $deleted = false;
+        $errMsg = null;
 
-            if ($resp->successful() || $resp->json('success') === true) {
-                $metaDeleted = true;
+        // 1. If Meta numeric template ID (h_id) is provided, delete via h_id
+        if (! empty($templateId) && is_numeric($templateId)) {
+            try {
+                $resp = \Illuminate\Support\Facades\Http::withToken($channel->access_token)
+                    ->timeout(15)
+                    ->delete("https://graph.facebook.com/v22.0/{$channel->waba_id}/message_templates?h_id={$templateId}");
+
+                if ($resp->successful() || $resp->json('success') === true) {
+                    $deleted = true;
+                } else {
+                    $errMsg = $resp->json('error.error_user_msg') ?? $resp->json('error.message');
+                }
+            } catch (\Throwable $e) {
+                $errMsg = $e->getMessage();
             }
-        } catch (\Throwable $e) {
-            // Meta delete call finished
         }
 
-        // Always register in hidden_templates so it is instantly removed from the dashboard and campaigns
-        $meta = $channel->metadata ?? [];
-        $hidden = $meta['hidden_templates'] ?? [];
-        if (! in_array($name, $hidden)) {
-            $hidden[] = $name;
-            $meta['hidden_templates'] = array_values($hidden);
-            $channel->update(['metadata' => $meta]);
+        // 2. If not deleted yet, try deleting by template name
+        if (! $deleted) {
+            try {
+                $resp = \Illuminate\Support\Facades\Http::withToken($channel->access_token)
+                    ->timeout(15)
+                    ->delete("https://graph.facebook.com/v22.0/{$channel->waba_id}/message_templates?name={$name}");
+
+                if ($resp->successful() || $resp->json('success') === true) {
+                    $deleted = true;
+                } else {
+                    $errMsg = $resp->json('error.error_user_msg') ?? $resp->json('error.message') ?? $errMsg;
+                }
+            } catch (\Throwable $e) {
+                $errMsg = $errMsg ?? $e->getMessage();
+            }
         }
+
+        if (! $deleted) {
+            \Illuminate\Support\Facades\Log::error("Meta template deletion failed for '{$name}': {$errMsg}");
+            return back()->withErrors([
+                'message' => "Meta Deletion Error: Could not delete template '{$name}' from Meta. Reason: " . ($errMsg ?? 'Meta rejected template deletion. It may be locked by an active broadcast or recently sent campaign.')
+            ]);
+        }
+
+        // Clean up from channel metadata
+        $meta = $channel->metadata ?? [];
+        unset($meta['template_media_urls'][$name]);
+        unset($meta['template_media_ids'][$name]);
+        if (isset($meta['hidden_templates'])) {
+            $meta['hidden_templates'] = array_values(array_filter($meta['hidden_templates'], fn ($n) => $n !== $name));
+        }
+        $channel->update(['metadata' => $meta]);
 
         \Illuminate\Support\Facades\Cache::forget("meta_templates_{$channel->waba_id}");
 
-        $msg = $metaDeleted
-            ? "Template '{$name}' deleted successfully from Meta."
-            : "Template '{$name}' deleted and removed from your dashboard.";
-
-        return back()->with('success', $msg);
+        return back()->with('success', "Template '{$name}' has been completely deleted from Meta.");
     })->name('templates.destroy');
 
     // WhatsApp Analytics & Meta Template Costs
@@ -992,6 +1074,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('commerce/orders/{id}/status', [\App\Modules\Commerce\Http\Controllers\CommerceController::class, 'updateOrderStatus'])->name('commerce.orders.status');
     Route::post('commerce/sync', [\App\Modules\Commerce\Http\Controllers\CommerceController::class, 'syncCatalog'])->name('commerce.sync');
     Route::get('commerce/export-csv', [\App\Modules\Commerce\Http\Controllers\CommerceController::class, 'exportMetaCsv'])->name('commerce.export.csv');
+    Route::post('commerce/import-csv', [\App\Modules\Commerce\Http\Controllers\CommerceController::class, 'importCsv'])->name('commerce.import.csv');
     Route::post('commerce/settings', [\App\Modules\Commerce\Http\Controllers\CommerceController::class, 'updateSettings'])->name('commerce.settings.update');
     Route::post('commerce/link-catalog', [\App\Modules\Commerce\Http\Controllers\CommerceController::class, 'linkCatalogToMeta'])->name('commerce.catalog.link');
     Route::post('commerce/send-catalog', [\App\Modules\Commerce\Http\Controllers\CommerceController::class, 'sendCatalogMessage'])->name('commerce.send.catalog');
@@ -1056,6 +1139,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             'stage' => 'required|string',
             'deal_value' => 'nullable|numeric|min:0',
             'followup_date' => 'nullable|string',
+            'lead_source' => 'nullable|string',
         ]);
 
         $conv = \App\Modules\Crm\Models\Contact::findOrFail($validated['conversation_id']);
@@ -1063,8 +1147,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         if (isset($validated['deal_value'])) {
             $updateData['deal_value'] = $validated['deal_value'];
         }
-        if (!empty($validated['followup_date'])) {
-            $updateData['followup_date'] = \Carbon\Carbon::parse($validated['followup_date']);
+        if (array_key_exists('followup_date', $validated)) {
+            $updateData['followup_date'] = !empty($validated['followup_date']) ? \Carbon\Carbon::parse($validated['followup_date']) : null;
+        }
+        if (!empty($validated['lead_source'])) {
+            $updateData['lead_source'] = $validated['lead_source'];
         }
 
         $conv->update($updateData);
@@ -1109,7 +1196,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 'pipeline_stage' => $validated['stage'],
                 'deal_value' => $validated['deal_value'] ?? 0,
                 'followup_date' => !empty($validated['followup_date']) ? \Carbon\Carbon::parse($validated['followup_date']) : null,
-                'lead_source' => $validated['lead_source'] ?? 'Direct WhatsApp',
+                'lead_source' => $validated['lead_source'] ?? 'WhatsApp Inbound',
                 'city' => $validated['city'] ?? null,
                 'email' => $validated['email'] ?? null,
                 'is_opted_in' => true,
@@ -1367,6 +1454,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('settings/billing/checkout', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'checkout'])->middleware('throttle:10,1');
     Route::post('settings/billing/verify', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'verify']);
     Route::put('settings/billing/profile', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'profile']);
+    Route::post('settings/billing/auto-renew', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'toggleAutoRenew'])->name('settings.billing.auto-renew');
     Route::get('settings/billing/invoices/{id}', [\App\Modules\Billing\Http\Controllers\BillingController::class, 'download']);
 
     Route::post('/workspace/switch/{organization}', [\App\Modules\Foundation\Http\Controllers\WorkspaceController::class, 'switch'])->name('workspace.switch');

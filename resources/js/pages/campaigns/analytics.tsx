@@ -17,11 +17,23 @@ import {
     Users,
     X,
     XCircle,
+    Trash2,
+    Zap,
+    Loader2,
 } from 'lucide-react';
+import { api } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 
 interface FailureReason {
     error: string;
@@ -98,6 +110,11 @@ interface MetaErrorInfo {
 }
 
 const META_ERROR_GUIDE: Record<string, Omit<MetaErrorInfo, 'code'>> = {
+    '131042': {
+        title: 'Currency / Payment Method Issue',
+        explanation: 'WhatsApp Business account currency is not configured or payment method is missing in Meta Business Manager.',
+        action: 'Configure country & currency (INR) and add a payment method in Meta Business Manager.',
+    },
     '131049': {
         title: 'Healthy Ecosystem Engagement Cap',
         explanation: 'WhatsApp skipped delivery because this user recently received too many marketing messages without replying.',
@@ -241,6 +258,35 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
         });
     };
 
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
+    const [isSendingNow, setIsSendingNow] = useState(false);
+
+    const handleSendNow = async () => {
+        setIsSendingNow(true);
+        try {
+            await api(`/campaigns/${campaign.id}/send-now`, 'POST');
+            router.reload();
+        } catch (e) {
+            alert((e as Error).message);
+        } finally {
+            setIsSendingNow(false);
+        }
+    };
+
+    const confirmDelete = async () => {
+        setIsDeleting(true);
+        setDeleteError(null);
+        try {
+            await api(`/campaigns/${campaign.id}`, 'DELETE');
+            router.visit('/campaigns');
+        } catch (e) {
+            setDeleteError((e as Error).message);
+            setIsDeleting(false);
+        }
+    };
+
     const totalRecipientsRecorded =
         metrics.queued + metrics.sent + metrics.delivered + metrics.read + metrics.failed + metrics.cancelled;
     const totalBase = Math.max(metrics.total_selected, totalRecipientsRecorded, 1);
@@ -304,7 +350,7 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
     ];
 
     return (
-        <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
+        <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6 w-full min-w-0 overflow-x-hidden">
             <Head title={`${campaign.name} - Campaign Analytics`} />
 
             {/* Top Navigation & Header */}
@@ -348,6 +394,28 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {(campaign.status === 'queued' || campaign.status === 'processing' || campaign.status === 'paused' || metrics.queued > 0) && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="default"
+                            onClick={handleSendNow}
+                            disabled={isSendingNow}
+                            className="h-8 text-xs gap-1.5 bg-sky-600 hover:bg-sky-700 text-white font-semibold cursor-pointer shadow-2xs"
+                        >
+                            {isSendingNow ? (
+                                <>
+                                    <Loader2 className="size-3.5 animate-spin" />
+                                    <span>Sending Queued...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Zap className="size-3.5 fill-white" />
+                                    <span>Send Now ({metrics.queued > 0 ? metrics.queued : 'All'})</span>
+                                </>
+                            )}
+                        </Button>
+                    )}
                     <Button
                         type="button"
                         size="sm"
@@ -365,29 +433,42 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                             Export CSV Report
                         </a>
                     </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                            setDeleteError(null);
+                            setIsDeleteModalOpen(true);
+                        }}
+                        className="h-8 text-xs gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200 cursor-pointer"
+                    >
+                        <Trash2 className="size-3.5" />
+                        <span>Delete Campaign</span>
+                    </Button>
                 </div>
             </div>
 
             {/* Primary KPI Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-                <Card className="shadow-none">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 min-w-0">
+                <Card className="shadow-none min-w-0 overflow-hidden">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-                            <span>Total Selected</span>
-                            <Users className="size-4 text-muted-foreground/70" />
+                            <span className="truncate">Total Selected</span>
+                            <Users className="size-4 text-muted-foreground/70 shrink-0" />
                         </div>
                         <div className="text-2xl font-bold text-foreground mt-1.5">{metrics.total_selected}</div>
-                        <p className="text-[11px] text-muted-foreground mt-1">
+                        <p className="text-[11px] text-muted-foreground mt-1 truncate">
                             {metrics.queued > 0 ? `${metrics.queued} still queued` : 'All recipients processed'}
                         </p>
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-none border-sky-500/30 bg-sky-500/5">
+                <Card className="shadow-none border-sky-500/30 bg-sky-500/5 min-w-0 overflow-hidden">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between text-xs text-sky-700 dark:text-sky-300 font-medium">
-                            <span>Sent to WhatsApp</span>
-                            <Send className="size-4 text-sky-500" />
+                            <span className="truncate">Sent to WhatsApp</span>
+                            <Send className="size-4 text-sky-500 shrink-0" />
                         </div>
                         <div className="flex items-baseline gap-1.5 mt-1.5">
                             <span className="text-2xl font-bold text-sky-600 dark:text-sky-400">{metrics.sent_total}</span>
@@ -395,17 +476,17 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                                 ({sentPctOfSelected}%)
                             </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1">
+                        <p className="text-[11px] text-muted-foreground mt-1 truncate">
                             {metrics.sent > 0 ? `${metrics.sent} awaiting device receipt` : 'All sent have receipt'}
                         </p>
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-none border-emerald-500/30 bg-emerald-500/5">
+                <Card className="shadow-none border-emerald-500/30 bg-emerald-500/5 min-w-0 overflow-hidden">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-300 font-medium">
-                            <span>Delivered</span>
-                            <CheckCheck className="size-4 text-emerald-500" />
+                            <span className="truncate">Delivered</span>
+                            <CheckCheck className="size-4 text-emerald-500 shrink-0" />
                         </div>
                         <div className="flex items-baseline gap-1.5 mt-1.5">
                             <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
@@ -415,17 +496,17 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                                 ({metrics.delivery_rate}%)
                             </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1">
+                        <p className="text-[11px] text-muted-foreground mt-1 truncate">
                             Of {metrics.sent_total + metrics.failed} attempted messages
                         </p>
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-none border-blue-500/30 bg-blue-500/5">
+                <Card className="shadow-none border-blue-500/30 bg-blue-500/5 min-w-0 overflow-hidden">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between text-xs text-blue-700 dark:text-blue-300 font-medium">
-                            <span>Read (Seen)</span>
-                            <CheckCircle2 className="size-4 text-blue-500" />
+                            <span className="truncate">Read (Seen)</span>
+                            <CheckCircle2 className="size-4 text-blue-500 shrink-0" />
                         </div>
                         <div className="flex items-baseline gap-1.5 mt-1.5">
                             <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">{metrics.read}</span>
@@ -433,17 +514,17 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                                 ({metrics.read_rate}%)
                             </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1">
+                        <p className="text-[11px] text-muted-foreground mt-1 truncate">
                             Of {metrics.delivered_total} delivered messages
                         </p>
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-none border-purple-500/30 bg-purple-500/5 col-span-2 md:col-span-1">
+                <Card className="shadow-none border-purple-500/30 bg-purple-500/5 col-span-2 md:col-span-1 min-w-0 overflow-hidden">
                     <CardContent className="p-4">
                         <div className="flex items-center justify-between text-xs text-purple-700 dark:text-purple-300 font-medium">
-                            <span>Customer Replies</span>
-                            <MessageSquare className="size-4 text-purple-500" />
+                            <span className="truncate">Customer Replies</span>
+                            <MessageSquare className="size-4 text-purple-500 shrink-0" />
                         </div>
                         <div className="flex items-baseline gap-1.5 mt-1.5">
                             <span className="text-2xl font-bold text-purple-600 dark:text-purple-400">{metrics.replies}</span>
@@ -451,7 +532,7 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                                 ({replyRate}%)
                             </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1">
+                        <p className="text-[11px] text-muted-foreground mt-1 truncate">
                             Inbound replies since launch
                         </p>
                     </CardContent>
@@ -459,16 +540,16 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
             </div>
 
             {/* Funnel & Failure Analysis */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
                 {/* Delivery Funnel + Cost */}
-                <Card className="lg:col-span-7 shadow-none">
+                <Card className="lg:col-span-7 shadow-none min-w-0 overflow-hidden">
                     <CardHeader className="pb-3">
                         <CardTitle className="text-base">Delivery &amp; Engagement Funnel</CardTitle>
                         <CardDescription className="text-xs">
                             How your {metrics.total_selected} selected contacts progressed from dispatch to read and reply.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 min-w-0">
                         <div className="space-y-3">
                             {funnelStages.map((stage) => (
                                 <div key={stage.label} className="space-y-1">
@@ -491,30 +572,30 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
 
                         {/* Secondary Cost & Status Strip */}
                         <div className="grid grid-cols-3 gap-3 pt-3 border-t border-border">
-                            <div className="p-3 rounded-lg bg-muted/40 border border-border/60">
-                                <div className="text-[11px] text-muted-foreground">Queued / Pending</div>
+                            <div className="p-3 rounded-lg bg-muted/40 border border-border/60 min-w-0 overflow-hidden">
+                                <div className="text-[11px] text-muted-foreground truncate">Queued / Pending</div>
                                 <div className="text-base font-bold text-foreground mt-0.5">{metrics.queued}</div>
                             </div>
-                            <div className="p-3 rounded-lg bg-destructive/5 border border-destructive/20">
-                                <div className="text-[11px] text-muted-foreground">Failed Messages</div>
+                            <div className="p-3 rounded-lg bg-destructive/5 border border-destructive/20 min-w-0 overflow-hidden">
+                                <div className="text-[11px] text-muted-foreground truncate">Failed Messages</div>
                                 <div className="text-base font-bold text-destructive mt-0.5">
                                     {metrics.failed}{' '}
                                     <span className="text-[11px] font-normal">({failRate}%)</span>
                                 </div>
                             </div>
-                            <div className="p-3 rounded-lg bg-muted/40 border border-border/60">
-                                <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-                                    <IndianRupee className="size-3" />
-                                    Campaign Cost
+                            <div className="p-3 rounded-lg bg-muted/40 border border-border/60 min-w-0 overflow-hidden">
+                                <div className="text-[11px] text-muted-foreground flex items-center gap-1 truncate">
+                                    <IndianRupee className="size-3 shrink-0" />
+                                    <span>Campaign Cost</span>
                                 </div>
                                 <div className="text-base font-bold text-foreground mt-0.5">{campaign.cost_formatted}</div>
-                                <div className="text-[10px] text-muted-foreground">{costPerDelivered} / delivered</div>
+                                <div className="text-[10px] text-muted-foreground truncate">{costPerDelivered} / delivered</div>
                             </div>
                         </div>
 
-                        <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+                        <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-2.5 text-[11px] text-muted-foreground min-w-0">
                             <Info className="size-3.5 mt-0.5 shrink-0 text-primary" />
-                            <span>
+                            <span className="break-words">
                                 <strong>Sent (✓):</strong> Accepted by WhatsApp servers.{' '}
                                 <strong>Delivered (✓✓):</strong> Received on recipient&apos;s phone.{' '}
                                 <strong>Read (✓✓):</strong> Opened by recipient (requires read receipts enabled).
@@ -524,28 +605,28 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                 </Card>
 
                 {/* Failure Reasons Explained */}
-                <Card className="lg:col-span-5 shadow-none flex flex-col">
+                <Card className="lg:col-span-5 shadow-none flex flex-col min-w-0 overflow-hidden">
                     <CardHeader className="pb-3">
                         <CardTitle className="text-base flex items-center gap-2">
-                            <AlertCircle className={`size-4 ${metrics.failed > 0 ? 'text-destructive' : 'text-emerald-500'}`} />
-                            Why Messages Failed ({metrics.failed})
+                            <AlertCircle className={`size-4 shrink-0 ${metrics.failed > 0 ? 'text-destructive' : 'text-emerald-500'}`} />
+                            <span className="truncate">Why Messages Failed ({metrics.failed})</span>
                         </CardTitle>
                         <CardDescription className="text-xs">
                             Plain-English breakdown of Meta delivery errors and recommended next steps.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="flex-1 space-y-3">
+                    <CardContent className="flex-1 space-y-3 min-w-0 overflow-hidden">
                         {metrics.failure_reasons && metrics.failure_reasons.length > 0 ? (
-                            <div className="space-y-2.5">
+                            <div className="space-y-2.5 min-w-0">
                                 {metrics.failure_reasons.map((fr, idx) => {
                                     const info = explainMetaError(fr.error);
                                     return (
                                         <div
                                             key={idx}
-                                            className="p-3 rounded-xl border border-destructive/20 bg-destructive/5 space-y-1.5"
+                                            className="p-3 rounded-xl border border-destructive/20 bg-destructive/5 space-y-1.5 min-w-0 overflow-hidden"
                                         >
-                                            <div className="flex items-center justify-between gap-2">
-                                                <span className="text-xs font-semibold text-destructive">
+                                            <div className="flex items-center justify-between gap-2 min-w-0">
+                                                <span className="text-xs font-semibold text-destructive break-words min-w-0">
                                                     {info.code ? `Meta #${info.code} · ` : ''}
                                                     {info.title}
                                                 </span>
@@ -553,8 +634,8 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                                                     {fr.count} {fr.count === 1 ? 'msg' : 'msgs'}
                                                 </Badge>
                                             </div>
-                                            <p className="text-xs text-foreground/90 leading-relaxed">{info.explanation}</p>
-                                            <p className="text-[11px] text-muted-foreground">
+                                            <p className="text-xs text-foreground/90 leading-relaxed break-words break-all">{info.explanation}</p>
+                                            <p className="text-[11px] text-muted-foreground break-words">
                                                 <strong className="text-foreground">Tip:</strong> {info.action}
                                             </p>
                                         </div>
@@ -575,7 +656,7 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
             </div>
 
             {/* Searchable & Filterable Recipients Table */}
-            <Card className="shadow-none">
+            <Card className="shadow-none min-w-0 overflow-hidden">
                 <CardHeader className="pb-3">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
@@ -644,7 +725,7 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
 
                 <CardContent className="p-0">
                     <div className="overflow-x-auto border-t border-border">
-                        <table className="w-full text-left border-collapse">
+                        <table className="w-full min-w-[650px] text-left border-collapse">
                             <thead>
                                 <tr className="bg-muted/40 border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                                     <th className="py-2.5 px-4">Recipient</th>
@@ -681,7 +762,7 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                                                                 {errInfo.code ? `#${errInfo.code}: ` : ''}
                                                                 {errInfo.title}
                                                             </div>
-                                                            <div className="text-[11px] text-muted-foreground line-clamp-2">
+                                                            <div className="text-[11px] text-muted-foreground line-clamp-2 break-words break-all">
                                                                 {errInfo.explanation}
                                                             </div>
                                                         </div>
@@ -746,6 +827,97 @@ export default function CampaignAnalyticsPage({ campaign, metrics, recipients, f
                     )}
                 </CardContent>
             </Card>
+
+            {/* Delete Campaign Confirmation Modal Dialog */}
+            <Dialog open={isDeleteModalOpen} onOpenChange={setIsDeleteModalOpen}>
+                <DialogContent className="max-w-md p-5 gap-4">
+                    <DialogHeader className="pb-1">
+                        <div className="flex items-center gap-2.5">
+                            <div className="size-8 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0 border border-rose-500/20">
+                                <Trash2 className="size-4" />
+                            </div>
+                            <div>
+                                <DialogTitle className="text-base font-bold text-foreground">
+                                    Delete Broadcast Campaign
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-muted-foreground">
+                                    Confirm permanent removal of this campaign.
+                                </DialogDescription>
+                            </div>
+                        </div>
+                    </DialogHeader>
+
+                    <div className="space-y-3">
+                        <div className="rounded-lg bg-muted/60 border border-border/80 p-3 text-xs space-y-1.5">
+                            <div className="flex items-center justify-between">
+                                <span className="text-muted-foreground font-medium">Campaign:</span>
+                                <span className="font-semibold text-foreground truncate max-w-[220px]">
+                                    {campaign.name}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <span className="text-muted-foreground font-medium">Template:</span>
+                                <span className="font-mono text-foreground">
+                                    {campaign.template_name} ({campaign.template_language})
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <span className="text-muted-foreground font-medium">Recipients & Status:</span>
+                                <span className="font-medium text-foreground capitalize">
+                                    {metrics.total_selected} contacts · {campaign.status}
+                                </span>
+                            </div>
+                            {campaign.cost_formatted && (
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground font-medium">Cost:</span>
+                                    <span className="font-semibold text-foreground">
+                                        {campaign.cost_formatted}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+
+                        {['queued', 'scheduled', 'processing', 'paused'].includes(campaign.status) && (
+                            <div className="rounded-md bg-emerald-500/10 border border-emerald-500/20 p-2.5 text-xs text-emerald-700 dark:text-emerald-400 flex items-start gap-2">
+                                <CheckCheck className="size-4 shrink-0 mt-0.5 text-emerald-600" />
+                                <span>Any unsent queued messages will be automatically refunded back to your workspace wallet balance.</span>
+                            </div>
+                        )}
+
+                        <p className="text-xs text-destructive flex items-center gap-1.5 font-medium">
+                            <AlertCircle className="size-3.5 shrink-0" />
+                            <span>This action is permanent and cannot be undone.</span>
+                        </p>
+
+                        {deleteError && (
+                            <div className="rounded-md bg-rose-50 border border-rose-200 p-2 text-xs text-rose-700 font-medium">
+                                {deleteError}
+                            </div>
+                        )}
+
+                        <DialogFooter className="gap-2 pt-2 border-t border-border/70 mt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setIsDeleteModalOpen(false)}
+                                disabled={isDeleting}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                onClick={confirmDelete}
+                                disabled={isDeleting}
+                                className="gap-1.5"
+                            >
+                                <Trash2 className="size-3.5" />
+                                <span>{isDeleting ? 'Deleting...' : 'Yes, Delete Campaign'}</span>
+                            </Button>
+                        </DialogFooter>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

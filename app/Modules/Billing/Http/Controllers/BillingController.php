@@ -43,7 +43,7 @@ class BillingController extends Controller
 
         return Inertia::render('subscription/index', [
             'currentPlan' => $org->subscription_plan ?: 'annual',
-            'subscriptionStatus' => $org->status === 'active' && ! $org->isSubscriptionActive() ? 'expired' : $org->status,
+            'subscriptionStatus' => $org->subscriptionStatus(),
             'subscriptionExpiresAt' => $org->subscription_expires_at?->toIso8601String(),
             'daysUntilExpiry' => $org->daysUntilExpiry(),
             'plans' => $plans,
@@ -100,6 +100,26 @@ class BillingController extends Controller
         $org->update(['billing_email' => $data['billing_email'], 'metadata' => $meta]);
 
         return response()->json(['success' => true]);
+    }
+
+    public function toggleAutoRenew(Request $request)
+    {
+        $validated = $request->validate([
+            'enabled' => 'required|boolean',
+        ]);
+
+        $org = TenantContext::get();
+        $meta = $org->metadata ?? [];
+        $meta['auto_renew'] = (bool) $validated['enabled'];
+        $org->update(['metadata' => $meta]);
+
+        return response()->json([
+            'success' => true,
+            'auto_renew' => (bool) $validated['enabled'],
+            'message' => $validated['enabled']
+                ? 'Auto-Pay / Auto-Renew has been enabled for your annual subscription.'
+                : 'Auto-Pay / Auto-Renew has been disabled.',
+        ]);
     }
 
     public function checkout(Request $request)

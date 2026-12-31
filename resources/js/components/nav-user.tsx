@@ -31,7 +31,7 @@ export function NavUser() {
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
                             size="lg"
-                            className="group text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent"
+                            className="group text-slate-200 hover:bg-slate-800/70 hover:text-white dark:text-slate-900 dark:hover:bg-slate-100 data-[state=open]:bg-slate-800/70 dark:data-[state=open]:bg-slate-100"
                             data-test="sidebar-menu-button"
                         >
                             <UserInfo user={auth.user} />

@@ -39,4 +39,12 @@ return [
         'verify_token' => env('META_VERIFY_TOKEN', ''),
     ],
 
+    'instagram' => [
+        'app_id' => env('INSTAGRAM_APP_ID', env('META_APP_ID', '')),
+        'app_secret' => env('INSTAGRAM_APP_SECRET', env('META_APP_SECRET', '')),
+        'config_id' => env('INSTAGRAM_CONFIG_ID', ''),
+        'verify_token' => env('INSTAGRAM_VERIFY_TOKEN', env('META_VERIFY_TOKEN', 'sathwara_ig_verify_token')),
+        'graph_version' => env('INSTAGRAM_GRAPH_VERSION', 'v23.0'),
+    ],
+
 ];

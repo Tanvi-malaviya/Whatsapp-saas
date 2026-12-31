@@ -86,9 +86,10 @@ export default function Wallet({
     const [open, setOpen] = useState(false);
     const [amountInput, setAmountInput] = useState(String(500));
     const [copied, setCopied] = useState(false);
-    const { busy, notice, setNotice, checkout } = useCheckout(() =>
-        setOpen(false),
-    );
+    const { busy, notice, setNotice, checkout } = useCheckout({
+        onSuccess: () => setOpen(false),
+        onOpen: () => setOpen(false),
+    });
     const parsedAmount = Number(amountInput);
     const validAmount =
         Number.isFinite(parsedAmount) && parsedAmount >= minAmountRupees;
@@ -133,11 +134,11 @@ export default function Wallet({
                     <Button
                         size="sm"
                         onClick={() => setOpen(true)}
-                        disabled={!checkoutReady}
+                        disabled={!checkoutReady || busy}
                         className="h-9 w-full shrink-0 gap-2 bg-emerald-700 text-white hover:bg-emerald-800 sm:w-auto px-4"
                     >
                         <Plus className="size-4" />
-                        Recharge wallet
+                        {busy ? 'Processing payment…' : 'Recharge wallet'}
                     </Button>
                 </div>
                 <BillingNotice notice={notice} />
@@ -392,11 +393,13 @@ export default function Wallet({
                         className="min-w-0 space-y-5"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            if (validAmount && checkoutReady)
+                            if (validAmount && checkoutReady) {
+                                setOpen(false);
                                 void checkout({
                                     plan: 'wallet_recharge',
                                     amount_rupees: parsedAmount,
                                 });
+                            }
                         }}
                     >
                         <div className="space-y-2">

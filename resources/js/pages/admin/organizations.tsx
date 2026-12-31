@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
     Building2,
@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { Label } from '@/components/ui/label';
 import {
     Dialog,
@@ -82,7 +83,13 @@ export default function AdminOrganizations({
 
     const [search, setSearch] = useState('');
     const [filterPlan, setFilterPlan] = useState<'all' | 'single' | 'multi' | 'unlimited'>('all');
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(15);
     const [selectedOrg, setSelectedOrg] = useState<OrgItem | null>(null);
+
+    useEffect(() => {
+        setPage(1);
+    }, [search, filterPlan]);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -141,7 +148,7 @@ export default function AdminOrganizations({
             `/admin/organizations/${selectedOrg.id}/limit`,
             {
                 max_channels: Number(formMaxChannels),
-                subscription_plan: formPlan,
+                subscription_plan: 'annual',
                 status: formStatus,
                 b2b_agent_id: formB2bAgentId,
             },
@@ -175,6 +182,11 @@ export default function AdminOrganizations({
             return true;
         });
     }, [organizations, search, filterPlan]);
+
+    const paginatedOrgs = useMemo(() => {
+        const start = (page - 1) * pageSize;
+        return filteredOrgs.slice(start, start + pageSize);
+    }, [filteredOrgs, page, pageSize]);
 
     return (
         <>
@@ -275,7 +287,7 @@ export default function AdminOrganizations({
                 {/* Workspaces Master Table */}
                 <Card className="border-border/70 shadow-2xs overflow-hidden rounded-xl">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
+                        <table className="w-full min-w-[700px] text-left text-sm">
                             <thead className="bg-muted/40 border-b border-border text-[11px] uppercase font-bold text-muted-foreground tracking-wider">
                                 <tr>
                                     <th className="py-2.5 px-3">Workspace</th>
@@ -298,7 +310,7 @@ export default function AdminOrganizations({
                                         </td>
                                     </tr>
                                 ) : (
-                                    filteredOrgs.map((org) => {
+                                    paginatedOrgs.map((org) => {
                                         const isCurrent = org.id === currentOrgId;
                                         const isUnlimited = org.max_channels <= 0;
                                         const isAtLimit = !isUnlimited && org.channels_count >= org.max_channels;
@@ -384,8 +396,8 @@ export default function AdminOrganizations({
                                                                     <span>Multi ({org.max_channels})</span>
                                                                 </span>
                                                             )}
-                                                            <span className="text-[10px] text-muted-foreground capitalize truncate">
-                                                                ({org.subscription_plan})
+                                                            <span className="text-[10px] text-muted-foreground truncate">
+                                                                (Annual)
                                                             </span>
                                                         </div>
 
@@ -502,6 +514,21 @@ export default function AdminOrganizations({
                             </tbody>
                         </table>
                     </div>
+                    <DataTablePagination
+                        currentPage={page}
+                        pageSize={pageSize}
+                        totalItems={filteredOrgs.length}
+                        onPageChange={(p) => {
+                            setPage(p);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        onPageSizeChange={(newSize) => {
+                            setPageSize(newSize);
+                            setPage(1);
+                        }}
+                        pageSizeOptions={[10, 15, 30, 50]}
+                        itemLabel="workspaces"
+                    />
                 </Card>
             </div>
 
@@ -580,36 +607,20 @@ export default function AdminOrganizations({
                                 </p>
                             </div>
 
-                            {/* Plan Tier & Status in 2-column grid */}
-                            <div className="grid grid-cols-2 gap-2.5">
-                                <div className="space-y-1">
-                                    <Label htmlFor="subscription_plan" className="text-xs font-semibold">
-                                        Plan Tier
-                                    </Label>
-                                    <Input
-                                        id="subscription_plan"
-                                        type="text"
-                                        value={formPlan}
-                                        onChange={(e) => setFormPlan(e.target.value)}
-                                        placeholder="starter, growth..."
-                                        className="h-8 text-xs"
-                                    />
-                                </div>
-
-                                <div className="space-y-1">
-                                    <Label htmlFor="status" className="text-xs font-semibold">
-                                        Status
-                                    </Label>
-                                    <select
-                                        id="status"
-                                        value={formStatus}
-                                        onChange={(e) => setFormStatus(e.target.value)}
-                                        className="w-full rounded-md border border-input bg-background px-2 h-8 text-xs font-medium shadow-2xs"
-                                    >
-                                        <option value="active">Active</option>
-                                        <option value="suspended">Suspended</option>
-                                    </select>
-                                </div>
+                            {/* Workspace Status */}
+                            <div className="space-y-1">
+                                <Label htmlFor="status" className="text-xs font-semibold">
+                                    Workspace Status
+                                </Label>
+                                <select
+                                    id="status"
+                                    value={formStatus}
+                                    onChange={(e) => setFormStatus(e.target.value)}
+                                    className="w-full rounded-md border border-input bg-background px-2 h-8 text-xs font-medium shadow-2xs"
+                                >
+                                    <option value="active">Active (Full Access)</option>
+                                    <option value="suspended">Suspended (Access Blocked)</option>
+                                </select>
                             </div>
 
                             {/* Assigned B2B Partner */}

@@ -36,7 +36,21 @@ export type KnowledgeDoc = {
 const DEFAULT_SYSTEM_PROMPT =
     "You are Sathwara InfoTech's Official AI Assistant. You help customers with software solutions, WhatsApp API automation, and business inquiries.\n\nSpeak politely and warmly. Reply in the same language the customer uses (English, Gujarati, or Hindi).\n\nIf the customer asks for a custom quotation or human support, politely offer to connect them with our team.";
 
-export default function AIAgent({ settings = {}, initialDocs = [], providerReady = false, hasSavedData = false }: { settings?: any; initialDocs?: KnowledgeDoc[]; providerReady?: boolean; hasSavedData?: boolean }) {
+export default function AIAgent({
+    settings = {},
+    initialDocs = [],
+    providerReady = false,
+    hasSavedData = false,
+    channels = [],
+    selectedChannelId = '',
+}: {
+    settings?: any;
+    initialDocs?: KnowledgeDoc[];
+    providerReady?: boolean;
+    hasSavedData?: boolean;
+    channels?: Array<{ id: string; name: string; phone_number?: string; is_default?: boolean }>;
+    selectedChannelId?: string;
+}) {
     const [hasSaved, setHasSaved] = useState<boolean>(hasSavedData);
     const [agentEnabled, setAgentEnabled] = useState<boolean>(settings.enabled ?? false);
     const [provider, setProvider] = useState<'openai' | 'anthropic' | 'gemini' | 'groq'>(settings.provider ?? 'openai');
@@ -64,6 +78,7 @@ export default function AIAgent({ settings = {}, initialDocs = [], providerReady
         setIsSaving(true);
         try {
             await api('/ai-agent', 'POST', {
+                channel_id: selectedChannelId || undefined,
                 enabled: agentEnabled,
                 provider,
                 api_key: customerApiKey,
@@ -84,7 +99,9 @@ export default function AIAgent({ settings = {}, initialDocs = [], providerReady
         if (!confirm('Clear all saved AI Agent settings and uploaded knowledge documents?')) return;
         setIsSaving(true);
         try {
-            await api('/ai-agent/clear', 'POST');
+            await api('/ai-agent/clear', 'POST', {
+                channel_id: selectedChannelId || undefined,
+            });
             setAgentEnabled(false);
             setProvider('openai');
             setCustomerApiKey('');
@@ -146,51 +163,57 @@ export default function AIAgent({ settings = {}, initialDocs = [], providerReady
                     </div>
                 )}
 
-                {/* Compact Action Toolbar */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/60 pb-3.5">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <Badge
-                            variant="outline"
-                            className="text-xs bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30"
-                        >
-                            PDF &amp; Document Knowledge Base
-                        </Badge>
-                        <Badge
-                            variant="outline"
-                            className={`text-[11px] ${
-                                hasSaved
-                                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'
-                                    : 'bg-muted text-muted-foreground border-border'
-                            }`}
-                        >
-                            {hasSaved ? `Saved in Database (${docs.length} docs)` : 'No Saved Data (Default Placeholders)'}
-                        </Badge>
-                        <p className="text-xs text-muted-foreground">
-                            Upload your product brochures, pricing PDFs, or company documents. Connect OpenAI, Claude, Gemini, or Groq using your own API key.
+                {/* Page Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
+                    <div className="space-y-1">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">AI agent</h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground">
+                            Answers customers 24×7 in Gujarati, Hindi or English, using your own brochures and price lists.
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {channels.length > 0 && (
+                            <select
+                                aria-label="Select WhatsApp number"
+                                value={selectedChannelId}
+                                onChange={(e) => router.get('/ai-agent', { channel_id: e.target.value }, { preserveState: false })}
+                                className="h-9 rounded-lg border border-border/80 bg-card px-2.5 text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
+                            >
+                                {channels.map((ch) => (
+                                    <option key={ch.id} value={ch.id}>
+                                        {ch.name} {ch.phone_number ? `(${ch.phone_number})` : ''}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                        <span className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium ${
+                            agentEnabled
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-muted text-muted-foreground'
+                        }`}>
+                            {agentEnabled ? 'Agent active' : 'Agent paused'}
+                        </span>
                         {hasSaved && (
                             <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={handleClearAll}
                                 disabled={isSaving}
-                                className="text-xs h-9 gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10"
+                                className="text-xs h-9 gap-1.5 border-border/80 text-destructive hover:bg-destructive/10 rounded-lg cursor-pointer"
                             >
                                 <Trash2 className="size-3.5" />
-                                Clear All Data
+                                Clear
                             </Button>
                         )}
                         <Button
                             size="sm"
                             onClick={handleSave}
                             disabled={isSaving}
-                            className="bg-purple-600 hover:bg-purple-700 text-white text-xs h-9 gap-1.5 shadow-sm px-3.5"
+                            className="bg-[#0d9466] hover:bg-[#0a7a54] text-white text-xs h-9 gap-1.5 shadow-xs px-4 rounded-lg font-semibold cursor-pointer"
                         >
                             <Save className="size-3.5" />
-                            Save Agent
+                            {agentEnabled ? 'Save agent' : 'Turn agent on'}
                         </Button>
                     </div>
                 </div>

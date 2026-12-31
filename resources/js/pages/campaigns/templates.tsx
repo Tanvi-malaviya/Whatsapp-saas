@@ -117,8 +117,11 @@ export default function MessageTemplates({
 
     // Edit Template State
     const [editingTemplate, setEditingTemplate] = useState<TemplateItem | null>(null);
+    const [editHeaderType, setEditHeaderType] = useState<'NONE' | 'TEXT' | 'VIDEO' | 'IMAGE' | 'DOCUMENT'>('NONE');
     const [editHeader, setEditHeader] = useState('');
     const [editHeaderUrl, setEditHeaderUrl] = useState('');
+    const [editHeaderFile, setEditHeaderFile] = useState<File | null>(null);
+    const [editHeaderFileWarning, setEditHeaderFileWarning] = useState<string | null>(null);
     const [editVideoFile, setEditVideoFile] = useState<File | null>(null);
     const [videoSizeWarning, setVideoSizeWarning] = useState<string | null>(null);
     const [editBody, setEditBody] = useState('');
@@ -279,8 +282,12 @@ export default function MessageTemplates({
 
     const openEditModal = (tpl: TemplateItem) => {
         setEditingTemplate(tpl);
+        const format = (tpl.headerFormat ? tpl.headerFormat.toUpperCase() : (tpl.header ? 'TEXT' : 'NONE')) as 'NONE' | 'TEXT' | 'VIDEO' | 'IMAGE' | 'DOCUMENT';
+        setEditHeaderType(['NONE', 'TEXT', 'VIDEO', 'IMAGE', 'DOCUMENT'].includes(format) ? format : 'NONE');
         setEditHeader(tpl.header || tpl.headerText || '');
         setEditHeaderUrl(tpl.headerUrl || '');
+        setEditHeaderFile(null);
+        setEditHeaderFileWarning(null);
         setEditVideoFile(null);
         setVideoSizeWarning(null);
         setEditBody(tpl.body || tpl.bodyText || '');
@@ -288,30 +295,43 @@ export default function MessageTemplates({
         setEditError(null);
     };
 
-    const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleEditHeaderFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) {
-            setEditVideoFile(null);
-            setVideoSizeWarning(null);
+            setEditHeaderFile(null);
+            setEditHeaderFileWarning(null);
             return;
         }
 
         const sizeInMb = file.size / (1024 * 1024);
-        if (sizeInMb > 16) {
-            setVideoSizeWarning(`Warning: File size is ${sizeInMb.toFixed(1)} MB. Meta requires video to be strictly 16 MB or less. Please compress before uploading.`);
+        if (editHeaderType === 'VIDEO' && sizeInMb > 16) {
+            setEditHeaderFileWarning(`Warning: File size is ${sizeInMb.toFixed(1)} MB. Meta requires video to be strictly 16 MB or less.`);
+        } else if (editHeaderType === 'IMAGE' && sizeInMb > 5) {
+            setEditHeaderFileWarning(`Warning: Image is ${sizeInMb.toFixed(1)} MB. Recommended max is 5 MB.`);
         } else {
-            setVideoSizeWarning(null);
+            setEditHeaderFileWarning(null);
         }
-        setEditVideoFile(file);
+        setEditHeaderFile(file);
+    };
+
+    const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        handleEditHeaderFileChange(e);
     };
 
     const handleUpdateTemplate = (e: React.FormEvent) => {
         e.preventDefault();
         if (!editingTemplate || !editBody.trim()) return;
 
-        if (editVideoFile && editVideoFile.size > 16 * 1024 * 1024) {
-            setEditError('Video file exceeds Meta\'s 16 MB limit. Please compress the video before uploading.');
-            return;
+        if (editHeaderFile) {
+            const sizeInMb = editHeaderFile.size / (1024 * 1024);
+            if (editHeaderType === 'VIDEO' && sizeInMb > 16) {
+                setEditError('Video file exceeds Meta\'s 16 MB limit. Please compress before uploading.');
+                return;
+            }
+            if (editHeaderType === 'IMAGE' && sizeInMb > 5) {
+                setEditError('Image file exceeds Meta\'s 5 MB limit.');
+                return;
+            }
         }
 
         setIsUpdating(true);
@@ -320,10 +340,19 @@ export default function MessageTemplates({
         const formData = new FormData();
         formData.append('body', editBody.trim());
         formData.append('template_name', editingTemplate.name);
-        if (editHeader.trim()) formData.append('header', editHeader.trim());
+        formData.append('header_type', editHeaderType);
+        formData.append('header_format', editHeaderType);
+        if (editHeaderType === 'TEXT' && editHeader.trim()) {
+            formData.append('header', editHeader.trim());
+        }
         if (editFooter.trim()) formData.append('footer', editFooter.trim());
         if (editHeaderUrl.trim()) formData.append('header_url', editHeaderUrl.trim());
-        if (editVideoFile) formData.append('video_file', editVideoFile);
+        if (editHeaderFile) {
+            formData.append('header_file', editHeaderFile);
+            if (editHeaderType === 'VIDEO') {
+                formData.append('video_file', editHeaderFile);
+            }
+        }
         formData.append('_method', 'PUT');
 
         router.post(
@@ -335,9 +364,11 @@ export default function MessageTemplates({
                 onSuccess: () => {
                     setIsUpdating(false);
                     setEditingTemplate(null);
+                    setEditHeaderFile(null);
+                    setEditHeaderFileWarning(null);
                     setEditVideoFile(null);
                     setVideoSizeWarning(null);
-                    showToast(`Template "${editingTemplate.name}" updated successfully.`);
+                    showToast(`Template "${editingTemplate.name}" submitted to Meta for review.`);
                 },
                 onError: (errs: any) => {
                     setIsUpdating(false);
@@ -360,18 +391,19 @@ export default function MessageTemplates({
         if (!deletingTemplate) return;
 
         const targetName = deletingTemplate.name;
+        const targetId = deletingTemplate.id;
         setIsDeleting(true);
         setDeleteError(null);
 
-        router.delete(`/templates/${targetName}`, {
+        router.delete(`/templates/${targetName}?template_id=${targetId}`, {
             preserveScroll: true,
             onSuccess: () => {
                 setIsDeleting(false);
-                setTemplates((prev) => prev.filter((t) => t.name !== targetName));
-                if (selectedTemplate?.name === targetName) {
+                setTemplates((prev) => prev.filter((t) => t.id !== deletingTemplate.id && t.name !== targetName));
+                if (selectedTemplate?.id === deletingTemplate.id || selectedTemplate?.name === targetName) {
                     setSelectedTemplate(null);
                 }
-                showToast(`Template "${targetName}" deleted successfully.`);
+                showToast(`Template "${targetName}" deleted successfully from Meta.`);
                 setDeletingTemplate(null);
             },
             onError: (errs) => {
@@ -429,25 +461,21 @@ export default function MessageTemplates({
             )}
 
             <div className="flex flex-1 flex-col gap-5 p-4 sm:p-6 min-w-0">
-                {/* Compact Action Toolbar */}
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-border/60 pb-3.5">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                        <Badge
-                            variant="outline"
-                            className="text-xs bg-[#47b672]/10 text-[#28804c] dark:text-[#52c480] border-[#47b672]/30"
-                        >
-                            {templates.length} Real Meta Templates
-                        </Badge>
-                        <p className="text-xs sm:text-sm text-muted-foreground">
-                            Official Meta WhatsApp Cloud API templates verified for broadcast campaigns and automated customer alerts.
+                {/* Page Header */}
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                            Message templates
+                        </h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            Pre-approved messages for broadcasts and for chats older than 24 hours.
                         </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {channels.length > 0 && (
-                            <div className="flex items-center gap-1.5 bg-card border border-border px-2.5 h-9 rounded-lg text-xs shadow-2xs">
-                                <Smartphone className="size-3.5 text-[#47b672]" />
-                                <span className="text-[11px] text-muted-foreground font-medium">Number:</span>
+                            <div className="flex items-center gap-1.5 bg-card border border-border/80 px-2.5 h-9 rounded-lg text-xs shadow-2xs">
+                                <Smartphone className="size-3.5 text-[#0d9466]" />
                                 <select
                                     value={channel?.id || ''}
                                     onChange={(e) => router.get('/templates', { channel_id: e.target.value }, { preserveState: false })}
@@ -456,7 +484,7 @@ export default function MessageTemplates({
                                 >
                                     {channels.map((c) => (
                                         <option key={c.id} value={c.id}>
-                                            {c.name} {c.phoneNumber ? `(${c.phoneNumber})` : ''} {c.isDefault ? '★ Default' : ''}
+                                            {c.name} {c.phoneNumber ? `(${c.phoneNumber})` : ''}
                                         </option>
                                     ))}
                                 </select>
@@ -468,10 +496,10 @@ export default function MessageTemplates({
                             size="sm"
                             disabled={isSyncing}
                             onClick={handleSyncMeta}
-                            className="text-xs h-9 border-border hover:bg-muted gap-1.5"
+                            className="text-xs h-9 px-3.5 rounded-lg border-border/80 hover:bg-muted gap-1.5 cursor-pointer"
                             title="Re-fetch templates from Meta Graph API"
                         >
-                            <RefreshCw className={`size-3.5 ${isSyncing ? 'animate-spin text-[#47b672]' : ''}`} />
+                            <RefreshCw className={`size-3.5 ${isSyncing ? 'animate-spin text-[#0d9466]' : ''}`} />
                             <span>{isSyncing ? 'Syncing...' : 'Sync with Meta'}</span>
                         </Button>
 
@@ -481,55 +509,48 @@ export default function MessageTemplates({
                                 setSubmitError(null);
                                 setIsCreateOpen(true);
                             }}
-                            className="bg-[#47b672] hover:bg-[#3ca062] text-white text-xs h-8 gap-1.5 shadow-2xs"
+                            className="bg-[#0d9466] hover:bg-[#0a7a54] text-white text-xs font-semibold h-9 px-4 rounded-lg gap-1.5 shadow-xs cursor-pointer"
                         >
                             <Plus className="size-3.5" />
-                            <span>Create Template</span>
+                            <span>Create template</span>
                         </Button>
                     </div>
                 </div>
 
-                {/* Filters & Search Toolbar */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border/70 rounded-xl p-3">
-                    <div className="flex items-center gap-2 flex-wrap">
-                        {['ALL', 'UTILITY', 'MARKETING', 'AUTHENTICATION'].map((cat) => (
-                            <Button
-                                key={cat}
-                                size="sm"
-                                variant={categoryFilter === cat ? 'default' : 'ghost'}
-                                onClick={() => setCategoryFilter(cat)}
-                                className={`text-xs h-7 px-3 rounded-md font-medium ${
-                                    categoryFilter === cat
-                                        ? 'bg-[#47b672] hover:bg-[#3ca062] text-white'
+                {/* Filter Tabs & Status Summary */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="inline-flex items-center gap-1 bg-muted/60 p-1 rounded-lg self-start">
+                        {[
+                            { id: 'ALL', label: 'All' },
+                            { id: 'MARKETING', label: 'Marketing' },
+                            { id: 'UTILITY', label: 'Utility' },
+                            { id: 'AUTHENTICATION', label: 'Authentication' },
+                        ].map((cat) => (
+                            <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => setCategoryFilter(cat.id)}
+                                className={`text-xs px-3 py-1.5 rounded-md font-medium transition-all cursor-pointer ${
+                                    categoryFilter === cat.id
+                                        ? 'bg-background text-foreground shadow-2xs font-semibold'
                                         : 'text-muted-foreground hover:text-foreground'
                                 }`}
                             >
-                                {cat === 'ALL' ? 'All Categories' : cat}
-                            </Button>
+                                {cat.label}
+                            </button>
                         ))}
-
-                        <div className="h-4 w-px bg-border/60 mx-1 hidden sm:block" />
-
-                        <select
-                            value={languageFilter}
-                            onChange={(e) => setLanguageFilter(e.target.value)}
-                            className="h-7 text-xs rounded-md border border-border/80 bg-background px-2 text-muted-foreground focus:outline-none"
-                        >
-                            <option value="ALL">All Languages</option>
-                            <option value="en_US">English (en_US)</option>
-                            <option value="gu">Gujarati (gu)</option>
-                            <option value="hi">Hindi (hi)</option>
-                        </select>
                     </div>
 
-                    <div className="relative w-full sm:w-72">
-                        <Search className="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
-                        <Input
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search by name, message text..."
-                            className="pl-8 text-xs h-7"
-                        />
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <span className="inline-flex items-center rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2.5 py-1 text-[11px] font-semibold">
+                            Approved {templates.filter((t) => t.status === 'APPROVED').length}
+                        </span>
+                        <span className="inline-flex items-center rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400 px-2.5 py-1 text-[11px] font-semibold">
+                            In review {templates.filter((t) => t.status === 'PENDING' || t.status === 'IN_REVIEW').length}
+                        </span>
+                        <span className="inline-flex items-center rounded-md bg-muted text-muted-foreground px-2.5 py-1 text-[11px] font-semibold">
+                            Rejected {templates.filter((t) => t.status === 'REJECTED').length}
+                        </span>
                     </div>
                 </div>
 
@@ -647,7 +668,7 @@ export default function MessageTemplates({
                     </div>
 
                     {/* Right: Realistic WhatsApp Mobile Screen Preview */}
-                    <div className="lg:col-span-5 sticky top-6">
+                    <div className="lg:col-span-5 lg:sticky lg:top-6">
                         <Card className="border-border/80 shadow-xs rounded-xl overflow-hidden">
                             <CardHeader className="py-2.5 px-4 bg-muted/30 border-b border-border/80">
                                 <div className="flex items-center justify-between">
@@ -689,6 +710,34 @@ export default function MessageTemplates({
                                                 <div className="font-bold text-xs text-foreground pb-1 border-b border-border/40">
                                                     {getHeaderText(activePreviewTemplate)}
                                                 </div>
+                                            )}
+
+                                            {activePreviewTemplate.headerFormat === 'IMAGE' && (
+                                                (activePreviewTemplate as any).headerMediaUrl ? (
+                                                    <img
+                                                        src={(activePreviewTemplate as any).headerMediaUrl}
+                                                        alt="Template header"
+                                                        className="w-full max-h-48 object-cover rounded-md border border-border/40"
+                                                    />
+                                                ) : (
+                                                    <div className="flex items-center justify-center gap-2 bg-muted/40 h-28 rounded-md text-xs font-medium text-muted-foreground border border-border/40">
+                                                        <span>🖼️ Image Header</span>
+                                                    </div>
+                                                )
+                                            )}
+
+                                            {activePreviewTemplate.headerFormat === 'VIDEO' && (
+                                                (activePreviewTemplate as any).headerMediaUrl ? (
+                                                    <video
+                                                        src={(activePreviewTemplate as any).headerMediaUrl}
+                                                        controls
+                                                        className="w-full max-h-48 rounded-md border border-border/40"
+                                                    />
+                                                ) : (
+                                                    <div className="flex items-center justify-center gap-2 bg-muted/40 h-28 rounded-md text-xs font-medium text-muted-foreground border border-border/40">
+                                                        <span>🎬 Video Header</span>
+                                                    </div>
+                                                )
                                             )}
 
                                             {activePreviewTemplate.headerFormat === 'DOCUMENT' && (
@@ -764,7 +813,22 @@ export default function MessageTemplates({
             </div>
 
             {/* Create Meta Template Dialog */}
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <Dialog
+                open={isCreateOpen}
+                onOpenChange={(open) => {
+                    setIsCreateOpen(open);
+                    if (!open) {
+                        setNewName('');
+                        setNewHeaderType('NONE');
+                        setNewHeaderText('');
+                        setNewHeaderFile(null);
+                        setNewHeaderFileWarning(null);
+                        setNewBody('');
+                        setNewFooter('');
+                        setSubmitError(null);
+                    }
+                }}
+            >
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="text-sm font-semibold flex items-center gap-2">
@@ -784,7 +848,7 @@ export default function MessageTemplates({
                     )}
 
                     <form onSubmit={handleCreateTemplate} className="space-y-3 py-1">
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label className="text-xs font-medium">
                                     Template Name <span className="text-red-500">*</span>
@@ -813,7 +877,7 @@ export default function MessageTemplates({
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1">
                                 <Label className="text-xs font-medium">Language</Label>
                                 <select
@@ -881,6 +945,15 @@ export default function MessageTemplates({
                                         Meta requires an example video under 16 MB. The video will be sent to Meta for official approval.
                                     </p>
                                 )}
+                                {newHeaderFile && newHeaderType === 'VIDEO' && (
+                                    <div className="mt-2">
+                                        <video
+                                            src={URL.createObjectURL(newHeaderFile)}
+                                            controls
+                                            className="w-full max-h-36 rounded-lg border border-border/60 bg-black"
+                                        />
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -898,6 +971,15 @@ export default function MessageTemplates({
                                     required
                                 />
                                 <p className="text-[10px] text-muted-foreground">Max 5 MB image for header preview.</p>
+                                {newHeaderFile && newHeaderType === 'IMAGE' && (
+                                    <div className="mt-2">
+                                        <img
+                                            src={URL.createObjectURL(newHeaderFile)}
+                                            alt="Header preview"
+                                            className="w-full max-h-28 object-contain bg-background rounded-lg border border-border/60"
+                                        />
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -971,7 +1053,7 @@ export default function MessageTemplates({
                         </div>
 
                         {newButtonType === 'URL' && (
-                            <div className="grid grid-cols-2 gap-3 p-3 rounded-lg border border-emerald-500/25 bg-emerald-500/5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg border border-emerald-500/25 bg-emerald-500/5">
                                 <div className="space-y-1">
                                     <Label className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Button Label</Label>
                                     <Input
@@ -1067,10 +1149,33 @@ export default function MessageTemplates({
                     )}
 
                     <form onSubmit={handleUpdateTemplate} className="space-y-2.5 py-0.5">
-                        {/* Text Header for non-video templates */}
-                        {!(editingTemplate?.headerFormat === 'VIDEO' || editingTemplate?.name?.toLowerCase().includes('launch') || editingTemplate?.name?.toLowerCase().includes('video')) && (
+                        {/* Header Type / Media Sample Selector (like WhatsApp Manager) */}
+                        <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                                <Label className="text-[11px] font-medium">Header / Media Sample</Label>
+                                <span className="text-[10px] text-muted-foreground">Meta WhatsApp Manager</span>
+                            </div>
+                            <select
+                                value={editHeaderType}
+                                onChange={(e) => {
+                                    setEditHeaderType(e.target.value as any);
+                                    setEditHeaderFile(null);
+                                    setEditHeaderFileWarning(null);
+                                }}
+                                className="w-full rounded-md border border-input bg-background px-2.5 py-1 text-xs h-8 focus:outline-none"
+                            >
+                                <option value="NONE">None (Text Body Only)</option>
+                                <option value="VIDEO">🎬 Video (.mp4, max 16MB)</option>
+                                <option value="IMAGE">🖼️ Image (.jpg, .png)</option>
+                                <option value="DOCUMENT">📄 Document (.pdf)</option>
+                                <option value="TEXT">🔤 Text Header</option>
+                            </select>
+                        </div>
+
+                        {/* Text Header */}
+                        {editHeaderType === 'TEXT' && (
                             <div className="space-y-1">
-                                <Label className="text-[11px] font-medium">Header (optional)</Label>
+                                <Label className="text-[11px] font-medium">Header Title Text</Label>
                                 <Input
                                     value={editHeader}
                                     onChange={(e) => setEditHeader(e.target.value)}
@@ -1081,44 +1186,43 @@ export default function MessageTemplates({
                             </div>
                         )}
 
-                        {/* Compact Video Header Section for Video Templates */}
-                        {(editingTemplate?.headerFormat === 'VIDEO' || editingTemplate?.name?.toLowerCase().includes('launch') || editingTemplate?.name?.toLowerCase().includes('video')) && (
-                            <div className="rounded-lg border border-border/80 bg-muted/20 p-2.5 space-y-2 text-xs">
+                        {/* Video Header Section */}
+                        {editHeaderType === 'VIDEO' && (
+                            <div className="rounded-lg border border-purple-500/30 bg-purple-500/5 p-2.5 space-y-2 text-xs">
                                 <div className="flex items-center justify-between">
-                                    <span className="flex items-center gap-1.5 font-medium text-[11px] text-foreground">
-                                        <Video className="size-3.5 text-[#47b672]" />
-                                        Video Header
+                                    <span className="flex items-center gap-1.5 font-medium text-[11px] text-purple-700 dark:text-purple-300">
+                                        <Video className="size-3.5" />
+                                        Video Media Sample
                                     </span>
-                                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                    <span className="text-[10px] text-purple-600 dark:text-purple-400 font-medium">
                                         MP4 (&lt; 16 MB)
                                     </span>
                                 </div>
 
-                                {/* Option 1: Upload Video File */}
                                 <div className="flex items-center gap-2">
                                     <input
                                         type="file"
                                         id="template-video-upload"
                                         accept="video/mp4,video/3gpp"
-                                        onChange={handleVideoFileChange}
+                                        onChange={handleEditHeaderFileChange}
                                         className="hidden"
                                     />
                                     <label
                                         htmlFor="template-video-upload"
-                                        className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 border border-dashed border-input hover:border-[#47b672] rounded cursor-pointer bg-background hover:bg-muted/30 transition-colors text-[11px] text-muted-foreground hover:text-foreground"
+                                        className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 border border-dashed border-input hover:border-purple-500 rounded cursor-pointer bg-background hover:bg-muted/30 transition-colors text-[11px] text-muted-foreground hover:text-foreground"
                                     >
-                                        <Upload className="size-3 text-[#47b672]" />
+                                        <Upload className="size-3 text-purple-600" />
                                         <span className="truncate max-w-[200px]">
-                                            {editVideoFile ? editVideoFile.name : 'Upload MP4 File (< 16 MB)'}
+                                            {editHeaderFile ? editHeaderFile.name : 'Upload MP4 Video File (< 16 MB)'}
                                         </span>
                                     </label>
-                                    {editVideoFile && (
+                                    {editHeaderFile && (
                                         <button
                                             type="button"
                                             className="text-[10px] text-red-500 hover:underline px-1 cursor-pointer"
                                             onClick={() => {
-                                                setEditVideoFile(null);
-                                                setVideoSizeWarning(null);
+                                                setEditHeaderFile(null);
+                                                setEditHeaderFileWarning(null);
                                             }}
                                         >
                                             Clear
@@ -1126,16 +1230,15 @@ export default function MessageTemplates({
                                     )}
                                 </div>
 
-                                {videoSizeWarning ? (
-                                    <p className="text-[10px] text-red-500 font-medium">{videoSizeWarning}</p>
-                                ) : editVideoFile ? (
+                                {editHeaderFileWarning ? (
+                                    <p className="text-[10px] text-red-500 font-medium">{editHeaderFileWarning}</p>
+                                ) : editHeaderFile ? (
                                     <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
                                         <Check className="size-3" />
-                                        {(editVideoFile.size / (1024 * 1024)).toFixed(1)} MB (Ready to upload)
+                                        {(editHeaderFile.size / (1024 * 1024)).toFixed(1)} MB (Ready for Meta Review)
                                     </p>
                                 ) : null}
 
-                                {/* Option 2: Public Video URL */}
                                 <div className="flex items-center gap-1.5 pt-1 border-t border-border/40">
                                     <span className="text-[10px] text-muted-foreground whitespace-nowrap">OR URL:</span>
                                     <Input
@@ -1145,6 +1248,124 @@ export default function MessageTemplates({
                                         className="text-[11px] h-7 font-mono px-2"
                                     />
                                 </div>
+                            </div>
+                        )}
+
+                        {/* Image Header Section */}
+                        {editHeaderType === 'IMAGE' && (
+                            <div className="rounded-lg border border-blue-500/30 bg-blue-500/5 p-2.5 space-y-2 text-xs">
+                                <div className="flex items-center justify-between">
+                                    <span className="flex items-center gap-1.5 font-medium text-[11px] text-blue-700 dark:text-blue-300">
+                                        <Tag className="size-3.5" />
+                                        Image Media Sample
+                                    </span>
+                                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
+                                        JPG, PNG (&lt; 5 MB)
+                                    </span>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        type="file"
+                                        id="template-image-upload"
+                                        accept="image/jpeg,image/png"
+                                        onChange={handleEditHeaderFileChange}
+                                        className="hidden"
+                                    />
+                                    <label
+                                        htmlFor="template-image-upload"
+                                        className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 border border-dashed border-input hover:border-blue-500 rounded cursor-pointer bg-background hover:bg-muted/30 transition-colors text-[11px] text-muted-foreground hover:text-foreground"
+                                    >
+                                        <Upload className="size-3 text-blue-600" />
+                                        <span className="truncate max-w-[200px]">
+                                            {editHeaderFile ? editHeaderFile.name : 'Upload JPG/PNG Image (< 5 MB)'}
+                                        </span>
+                                    </label>
+                                    {editHeaderFile && (
+                                        <button
+                                            type="button"
+                                            className="text-[10px] text-red-500 hover:underline px-1 cursor-pointer"
+                                            onClick={() => {
+                                                setEditHeaderFile(null);
+                                                setEditHeaderFileWarning(null);
+                                            }}
+                                        >
+                                            Clear
+                                        </button>
+                                    )}
+                                </div>
+
+                                {editHeaderFileWarning ? (
+                                    <p className="text-[10px] text-red-500 font-medium">{editHeaderFileWarning}</p>
+                                ) : editHeaderFile ? (
+                                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                                        <Check className="size-3" />
+                                        {(editHeaderFile.size / (1024 * 1024)).toFixed(1)} MB (Ready for Meta Review)
+                                    </p>
+                                ) : null}
+
+                                <div className="flex items-center gap-1.5 pt-1 border-t border-border/40">
+                                    <span className="text-[10px] text-muted-foreground whitespace-nowrap">OR URL:</span>
+                                    <Input
+                                        value={editHeaderUrl}
+                                        onChange={(e) => setEditHeaderUrl(e.target.value)}
+                                        placeholder="https://...image.jpg"
+                                        className="text-[11px] h-7 font-mono px-2"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Document Header Section */}
+                        {editHeaderType === 'DOCUMENT' && (
+                            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 space-y-2 text-xs">
+                                <div className="flex items-center justify-between">
+                                    <span className="flex items-center gap-1.5 font-medium text-[11px] text-amber-700 dark:text-amber-300">
+                                        <FileText className="size-3.5" />
+                                        Document Media Sample
+                                    </span>
+                                    <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+                                        PDF
+                                    </span>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        type="file"
+                                        id="template-doc-upload"
+                                        accept="application/pdf"
+                                        onChange={handleEditHeaderFileChange}
+                                        className="hidden"
+                                    />
+                                    <label
+                                        htmlFor="template-doc-upload"
+                                        className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 border border-dashed border-input hover:border-amber-500 rounded cursor-pointer bg-background hover:bg-muted/30 transition-colors text-[11px] text-muted-foreground hover:text-foreground"
+                                    >
+                                        <Upload className="size-3 text-amber-600" />
+                                        <span className="truncate max-w-[200px]">
+                                            {editHeaderFile ? editHeaderFile.name : 'Upload PDF Document'}
+                                        </span>
+                                    </label>
+                                    {editHeaderFile && (
+                                        <button
+                                            type="button"
+                                            className="text-[10px] text-red-500 hover:underline px-1 cursor-pointer"
+                                            onClick={() => {
+                                                setEditHeaderFile(null);
+                                                setEditHeaderFileWarning(null);
+                                            }}
+                                        >
+                                            Clear
+                                        </button>
+                                    )}
+                                </div>
+
+                                {editHeaderFile && (
+                                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                                        <Check className="size-3" />
+                                        {(editHeaderFile.size / (1024 * 1024)).toFixed(1)} MB (Ready for Meta Review)
+                                    </p>
+                                )}
                             </div>
                         )}
 
@@ -1180,6 +1401,11 @@ export default function MessageTemplates({
                                 className="text-xs h-7.5"
                                 maxLength={60}
                             />
+                        </div>
+
+                        <div className="rounded-md bg-blue-500/10 border border-blue-500/20 p-2 text-[10px] text-blue-700 dark:text-blue-300 flex items-start gap-1.5">
+                            <Clock className="size-3.5 shrink-0 mt-0.5" />
+                            <span><strong>Meta WhatsApp Policy:</strong> Saving changes to an approved template submits it to Meta for review. Its status will temporarily change to <code>IN_REVIEW</code> until Meta re-approves it.</span>
                         </div>
 
                         <DialogFooter className="pt-2 flex items-center justify-end gap-2">

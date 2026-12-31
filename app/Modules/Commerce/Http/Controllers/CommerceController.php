@@ -38,10 +38,13 @@ class CommerceController extends Controller
             $activeChannel = $channels->firstWhere('is_default', true) ?? $channels->first();
         }
 
-        // Seed demo products if empty
-        if (CommerceProduct::where('organization_id', $orgId)->count() === 0) {
-            $this->seedInitialProducts($orgId, $activeChannel?->id);
-        }
+        // Clean up legacy demo products & orders
+        CommerceProduct::where('organization_id', $orgId)
+            ->whereIn('retailer_id', ['TSHIRT-POLO-BLK', 'WATCH-PRO-01', 'EARBUDS-ANC-02', 'BOTTLE-STEEL-1L'])
+            ->delete();
+        CommerceOrder::where('organization_id', $orgId)
+            ->where('customer_name', 'Tanvi Malaviya')
+            ->delete();
 
         $products = CommerceProduct::where('organization_id', $orgId)
             ->with('channel:id,name,phone_number')
@@ -361,7 +364,7 @@ class CommerceController extends Controller
             $batchRequests = [];
             foreach ($products as $p) {
                 $batchRequests[] = [
-                    'method' => 'UPDATE',
+                    'method' => 'CREATE',
                     'data' => [
                         'id' => $p->retailer_id,
                         'title' => $p->name,
@@ -372,6 +375,7 @@ class CommerceController extends Controller
                         'currency' => $p->currency ?? 'INR',
                         'image_link' => $p->image_url,
                         'link' => url('/commerce'),
+                        'brand' => $channel?->name ?: 'Dukan Hisab',
                     ],
                 ];
             }
@@ -380,6 +384,7 @@ class CommerceController extends Controller
                 $batchRes = \Illuminate\Support\Facades\Http::withToken($token)
                     ->post("https://graph.facebook.com/v22.0/{$catalogId}/items_batch", [
                         'item_type' => 'PRODUCT_ITEM',
+                        'allow_upsert' => true,
                         'requests' => $batchRequests,
                     ]);
                 if ($batchRes->successful()) {
@@ -415,6 +420,57 @@ class CommerceController extends Controller
             'synced_count' => $count,
             'synced_at' => now()->toIso8601String(),
         ]);
+    }
+
+    public function importCsv(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt|max:5120',
+        ]);
+
+        $orgId = $this->resolveTenantId($request);
+        $file = $request->file('file');
+        $handle = fopen($file->getRealPath(), 'r');
+        if (! $handle) {
+            return back()->withErrors(['file' => 'Could not read CSV file.']);
+        }
+
+        $header = fgetcsv($handle);
+        if (! $header) {
+            fclose($handle);
+            return back()->withErrors(['file' => 'CSV file is empty.']);
+        }
+
+        $cols = array_map(fn ($h) => strtolower(trim((string) $h)), $header);
+        $imported = 0;
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if (count($row) !== count($cols)) {
+                continue;
+            }
+            $data = array_combine($cols, $row);
+            $name = trim((string) ($data['name'] ?? $data['title'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+
+            $priceRaw = preg_replace('/[^0-9.]/', '', (string) ($data['price'] ?? '0'));
+            \App\Modules\Commerce\Models\Product::create([
+                'organization_id' => $orgId,
+                'name' => $name,
+                'price' => is_numeric($priceRaw) ? (float) $priceRaw : 0,
+                'category' => trim((string) ($data['category'] ?? 'General')) ?: 'General',
+                'sku' => trim((string) ($data['sku'] ?? $data['id'] ?? '')) ?: ('SKU-' . strtoupper(substr(uniqid(), -6))),
+                'description' => trim((string) ($data['description'] ?? '')),
+                'image_url' => trim((string) ($data['image_url'] ?? $data['image_link'] ?? '')) ?: null,
+                'in_stock' => true,
+            ]);
+            $imported++;
+        }
+
+        fclose($handle);
+
+        return back()->with('success', "Imported {$imported} products from CSV.");
     }
 
     public function exportMetaCsv(Request $request): \Symfony\Component\HttpFoundation\StreamedResponse

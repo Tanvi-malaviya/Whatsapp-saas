@@ -13,6 +13,7 @@ use App\Modules\MetaConnection\Models\WhatsAppChannel;
 use App\Services\SystemHealthService;
 use App\Shared\TenantContext;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -383,7 +385,7 @@ class AdminController extends Controller
 
         $amountPaise = (int) round($validated['amount_rupees'] * 100);
         $balanceType = $validated['type'] ?? 'promotional';
-        $note = $validated['note'] ?: "Admin manual credit of ₹{$validated['amount_rupees']}";
+        $note = ! empty($validated['note']) ? $validated['note'] : "Admin manual credit of ₹{$validated['amount_rupees']}";
 
         app(\App\Services\WalletService::class)->credit(
             org: $org,
@@ -468,7 +470,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12'],
+            'password' => ['required', 'string', 'min:8'],
             'workspace_name' => ['nullable', 'string', 'max:255'],
             'max_channels' => ['nullable', 'integer', 'min:0'],
             'is_super_admin' => ['nullable', 'boolean'],
@@ -485,31 +487,45 @@ class AdminController extends Controller
             $userData['is_super_admin'] = (bool) $request->input('is_super_admin', false);
         }
 
-        $user = User::create($userData);
-        $user->markEmailAsVerified();
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $validated, $userData) {
+            $user = User::create($userData);
+            $user->markEmailAsVerified();
+            $user->generateReferralCode();
 
-        // Auto-provision Workspace for user
-        $wsName = !empty($validated['workspace_name'])
-            ? $validated['workspace_name']
-            : ($validated['name'] . "'s Workspace");
-        $slug = Str::slug($wsName) . '-' . rand(100, 999);
+            // Auto-provision Workspace for user
+            $wsName = ! empty($validated['workspace_name'])
+                ? $validated['workspace_name']
+                : ($validated['name'] . "'s Workspace");
+            $slug = Str::slug($wsName) . '-' . rand(100, 999);
 
-        $orgData = [
-            'name' => $wsName,
-            'slug' => $slug,
-            'subscription_plan' => 'growth',
-            'status' => 'active',
-        ];
+            try {
+                $validityDays = (int) PlatformSetting::read('subscription_validity_days', 365);
+                $annualPricePaise = (int) PlatformSetting::read('subscription_annual_price_paise', 999900);
+            } catch (\Throwable $e) {
+                $validityDays = 365;
+                $annualPricePaise = 999900;
+            }
 
-        if (Schema::hasColumn('organizations', 'max_channels')) {
-            $orgData['max_channels'] = $request->has('max_channels') ? (int) $request->input('max_channels') : 1;
-        }
+            $orgData = [
+                'name' => $wsName,
+                'slug' => $slug,
+                'subscription_plan' => 'annual',
+                'subscription_expires_at' => now()->addDays($validityDays ?: 365),
+                'subscription_price_paise' => $annualPricePaise,
+                'status' => 'active',
+            ];
 
-        $org = Organization::create($orgData);
-        $user->organizations()->attach($org->id, ['role' => 'Owner']);
-        $user->update(['current_organization_id' => $org->id]);
+            if (Schema::hasColumn('organizations', 'max_channels')) {
+                $orgData['max_channels'] = $request->has('max_channels') ? (int) $request->input('max_channels') : 1;
+            }
 
-        return back()->with('success', "New user '{$user->name}' ({$user->email}) and workspace '{$org->name}' created successfully!");
+            $org = Organization::create($orgData);
+            $org->getOrCreateWallet();
+            $user->organizations()->attach($org->id, ['role' => 'Owner']);
+            $user->update(['current_organization_id' => $org->id]);
+
+            return back()->with('success', "New user '{$user->name}' ({$user->email}) and workspace '{$org->name}' created successfully!");
+        });
     }
 
     /**
@@ -524,7 +540,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $targetUser->id],
-            'password' => ['nullable', 'string', 'min:12'],
+            'password' => ['nullable', 'string', 'min:8'],
             'is_super_admin' => ['nullable', 'boolean'],
         ]);
 
@@ -673,6 +689,16 @@ class AdminController extends Controller
             'meta_rate_marketing_paise' => (int) \App\Models\PlatformSetting::read('meta_rate_marketing_paise', 88),
             'meta_rate_utility_paise' => (int) \App\Models\PlatformSetting::read('meta_rate_utility_paise', 14),
             'meta_rate_authentication_paise' => (int) \App\Models\PlatformSetting::read('meta_rate_authentication_paise', 14),
+            // Mail & SMTP Configuration
+            'mail_mailer' => (string) \App\Models\PlatformSetting::read('mail_mailer', env('MAIL_MAILER', 'smtp')),
+            'mail_host' => (string) \App\Models\PlatformSetting::read('mail_host', env('MAIL_HOST', 'smtp.gmail.com')),
+            'mail_port' => (int) \App\Models\PlatformSetting::read('mail_port', env('MAIL_PORT', 465)),
+            'mail_scheme' => (string) \App\Models\PlatformSetting::read('mail_scheme', env('MAIL_SCHEME', 'smtps')),
+            'mail_encryption' => (string) \App\Models\PlatformSetting::read('mail_encryption', env('MAIL_ENCRYPTION', 'ssl')),
+            'mail_username' => (string) \App\Models\PlatformSetting::read('mail_username', env('MAIL_USERNAME', '')),
+            'mail_has_password' => !empty(\App\Models\PlatformSetting::read('mail_password', env('MAIL_PASSWORD', ''))),
+            'mail_from_address' => (string) \App\Models\PlatformSetting::read('mail_from_address', env('MAIL_FROM_ADDRESS', '')),
+            'mail_from_name' => (string) \App\Models\PlatformSetting::read('mail_from_name', env('MAIL_FROM_NAME', config('app.name'))),
         ]]);
     }
 
@@ -695,7 +721,24 @@ class AdminController extends Controller
             'meta_rate_marketing_paise' => 'nullable|integer|min:0',
             'meta_rate_utility_paise' => 'nullable|integer|min:0',
             'meta_rate_authentication_paise' => 'nullable|integer|min:0',
+            // Mail & SMTP settings
+            'mail_mailer' => 'nullable|string|in:smtp,log,sendmail',
+            'mail_host' => 'nullable|string|max:255',
+            'mail_port' => 'nullable|integer|min:1|max:65535',
+            'mail_scheme' => 'nullable|string|max:20',
+            'mail_encryption' => 'nullable|string|max:20',
+            'mail_username' => 'nullable|string|max:255',
+            'mail_password' => 'nullable|string|max:255',
+            'mail_from_address' => 'nullable|email|max:255',
+            'mail_from_name' => 'nullable|string|max:255',
         ]);
+
+        $mailKeys = [
+            'mail_mailer', 'mail_host', 'mail_port', 'mail_scheme',
+            'mail_encryption', 'mail_username', 'mail_password',
+            'mail_from_address', 'mail_from_name',
+        ];
+
         foreach ($data as $key => $value) {
             if ($value !== null && $value !== '') {
                 $isSystemKey = in_array($key, [
@@ -709,13 +752,92 @@ class AdminController extends Controller
                     'meta_rate_marketing_paise',
                     'meta_rate_utility_paise',
                     'meta_rate_authentication_paise',
-                ]) || str_starts_with($key, 'razorpay_');
+                ]) || str_starts_with($key, 'razorpay_') || in_array($key, $mailKeys);
 
                 \App\Models\PlatformSetting::write($isSystemKey ? $key : 'meta_'.$key, (string) $value);
             }
         }
+
+        // Sync Mail variables to .env file for queue workers and system compatibility
+        $mailEnvSync = [];
+        if (!empty($data['mail_mailer'])) $mailEnvSync['MAIL_MAILER'] = $data['mail_mailer'];
+        if (!empty($data['mail_host'])) $mailEnvSync['MAIL_HOST'] = $data['mail_host'];
+        if (!empty($data['mail_port'])) $mailEnvSync['MAIL_PORT'] = (string) $data['mail_port'];
+        if (isset($data['mail_scheme'])) $mailEnvSync['MAIL_SCHEME'] = $data['mail_scheme'] ?: 'null';
+        if (isset($data['mail_encryption'])) $mailEnvSync['MAIL_ENCRYPTION'] = $data['mail_encryption'] ?: 'null';
+        if (isset($data['mail_username'])) $mailEnvSync['MAIL_USERNAME'] = $data['mail_username'];
+        if (!empty($data['mail_password'])) $mailEnvSync['MAIL_PASSWORD'] = $data['mail_password'];
+        if (!empty($data['mail_from_address'])) $mailEnvSync['MAIL_FROM_ADDRESS'] = $data['mail_from_address'];
+        if (!empty($data['mail_from_name'])) $mailEnvSync['MAIL_FROM_NAME'] = $data['mail_from_name'];
+
+        if (!empty($mailEnvSync)) {
+            $this->updateEnvFile($mailEnvSync);
+        }
+
         \App\Modules\Foundation\Models\AuditLog::record('platform.settings.updated');
-        return back()->with('success', 'Platform settings saved successfully.');
+        return back()->with('success', 'Platform settings and SMTP configuration saved successfully.');
+    }
+
+    /**
+     * Send test email to verify SMTP configuration
+     */
+    public function sendTestEmail(Request $request): JsonResponse
+    {
+        $this->ensureSuperAdmin($request);
+
+        $validated = $request->validate([
+            'email' => 'required|email|max:255',
+        ]);
+
+        $recipient = $validated['email'];
+
+        try {
+            Mail::raw(
+                "Hello!\n\nThis is a test email sent from the WhatsApp SaaS Super Admin Panel.\nYour SMTP Mail Server is configured correctly and functioning properly!\n\nTimestamp: " . now()->toDayDateTimeString() . "\nSystem: " . config('app.name'),
+                function ($message) use ($recipient) {
+                    $message->to($recipient)
+                        ->subject('✅ WhatsApp SaaS - SMTP Test Email Successful');
+                }
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => "Test email successfully sent to {$recipient}!",
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'SMTP Error: ' . $e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Safely update .env file key-value pairs
+     */
+    protected function updateEnvFile(array $values): void
+    {
+        $envPath = base_path('.env');
+        if (! file_exists($envPath)) {
+            return;
+        }
+
+        $content = file_get_contents($envPath);
+
+        foreach ($values as $key => $value) {
+            $formattedValue = (str_contains($value, ' ') || str_contains($value, '#') || str_contains($value, '$'))
+                ? '"' . addcslashes($value, '"\\$') . '"'
+                : $value;
+
+            $pattern = "/^{$key}=.*/m";
+            if (preg_match($pattern, $content)) {
+                $content = preg_replace($pattern, "{$key}={$formattedValue}", $content);
+            } else {
+                $content .= PHP_EOL . "{$key}={$formattedValue}";
+            }
+        }
+
+        file_put_contents($envPath, $content);
     }
 
     /**
@@ -785,7 +907,11 @@ class AdminController extends Controller
         $thirtyDaysFromNow = now()->addDays(30);
 
         $organizations = Organization::withCount(['channels', 'users'])
-            ->with(['users:id,name,email'])
+            ->with([
+                'users:id,name,email,is_super_admin',
+                'channels:id,organization_id,name,phone_number',
+                'b2bAgent:id,name,email,referral_code',
+            ])
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(function ($org) use ($now, $thirtyDaysFromNow) {
@@ -816,12 +942,18 @@ class AdminController extends Controller
                         ])
                     : collect();
 
+                // Select primary owner: prefer non-superadmin with role Owner, then any with role Owner, then non-superadmin, then first
+                $ownerUser = $org->users->first(fn ($u) => ($u->pivot->role ?? '') === 'Owner' && !$u->is_super_admin)
+                    ?? $org->users->first(fn ($u) => ($u->pivot->role ?? '') === 'Owner')
+                    ?? $org->users->first(fn ($u) => !$u->is_super_admin)
+                    ?? $org->users->first();
+
                 return [
                     'id' => (string) $org->id,
                     'name' => $org->name,
                     'slug' => $org->slug,
                     'billing_email' => $org->billing_email,
-                    'subscription_plan' => $org->subscription_plan ?: 'starter',
+                    'subscription_plan' => 'Annual Business Plan',
                     'subscription_price_paise' => (int) ($org->subscription_price_paise ?: 999900),
                     'subscription_price_formatted' => '₹' . number_format(((int) ($org->subscription_price_paise ?: 999900)) / 100, 2),
                     'status' => $org->status ?: 'active',
@@ -832,15 +964,26 @@ class AdminController extends Controller
                     'is_expiring_soon' => $isExpiringSoon,
                     'channels_count' => (int) $org->channels_count,
                     'max_channels' => $org->getMaxChannels(),
-                    'owner' => $org->users->first() ? [
-                        'id' => $org->users->first()->id,
-                        'name' => $org->users->first()->name,
-                        'email' => $org->users->first()->email,
+                    'channels' => $org->channels->map(fn ($c) => [
+                        'id' => (string) $c->id,
+                        'name' => $c->name,
+                        'phone_number' => $c->phone_number,
+                    ])->values()->all(),
+                    'owner' => $ownerUser ? [
+                        'id' => $ownerUser->id,
+                        'name' => $ownerUser->name,
+                        'email' => $ownerUser->email,
                     ] : null,
+                    'users' => $org->users->map(fn ($u) => [
+                        'id' => $u->id,
+                        'name' => $u->name,
+                        'email' => $u->email,
+                    ])->values()->all(),
                     'b2b_agent' => $org->b2bAgent ? [
                         'id' => $org->b2bAgent->id,
                         'name' => $org->b2bAgent->name,
                         'email' => $org->b2bAgent->email,
+                        'referral_code' => $org->b2bAgent->referral_code ?? null,
                     ] : null,
                     'invoices' => $invoices,
                     'created_at' => $org->created_at ? $org->created_at->format('d M Y') : '—',
@@ -897,7 +1040,7 @@ class AdminController extends Controller
         $org->update([
             'subscription_plan' => $validated['subscription_plan'],
             'status' => $validated['status'],
-            'subscription_expires_at' => $validated['subscription_expires_at'] ? \Carbon\Carbon::parse($validated['subscription_expires_at']) : null,
+            'subscription_expires_at' => ! empty($validated['subscription_expires_at']) ? \Carbon\Carbon::parse($validated['subscription_expires_at']) : null,
             'subscription_price_paise' => $pricePaise,
         ]);
 
@@ -1006,8 +1149,8 @@ class AdminController extends Controller
 
         $org = Organization::findOrFail($validated['organization_id']);
         $amountPaise = (int) round($validated['amount_rupees'] * 100);
-        $note = $validated['note'] ?: "Super Admin Manual Credit of ₹{$validated['amount_rupees']}";
-        $refId = $validated['reference_id'] ?: 'ADMIN-' . strtoupper(Str::random(8));
+        $note = ! empty($validated['note']) ? $validated['note'] : "Super Admin Manual Credit of ₹{$validated['amount_rupees']}";
+        $refId = ! empty($validated['reference_id']) ? $validated['reference_id'] : 'ADMIN-' . strtoupper(Str::random(8));
 
         app(\App\Services\WalletService::class)->credit(
             org: $org,

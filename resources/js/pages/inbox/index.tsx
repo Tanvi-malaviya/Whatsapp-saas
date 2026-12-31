@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { TemplateFields, renderTemplateText, templateMediaFormat, type TemplateValues } from '@/components/template-fields';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import {
     MessageSquare,
@@ -130,6 +130,61 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
     const [directHeaderFile, setDirectHeaderFile] = useState<File | null>(null);
     const [newHeaderFile, setNewHeaderFile] = useState<File | null>(null);
     const [consentConfirmed, setConsentConfirmed] = useState(false);
+    const dummyThreads: ChatThread[] = [
+        {
+            id: 'demo-1',
+            contactName: 'Valued Customer',
+            phone: '+91 95586 82211',
+            channel: 'WhatsApp',
+            lastMessage: 'Hi! Welcome to Round Dot Media...',
+            time: '2h ago',
+            unread: 1,
+            windowRemaining: '21h 48m',
+            stage: 'New',
+            label: 'Prospect',
+            dealValue: 215000,
+            status: 'open',
+            messages: [
+                {
+                    id: 'm1',
+                    sender: 'agent',
+                    text: 'We create founder-based video content for business owners in Ahmedabad. In the last 3 years, we\'ve made 2,500+ videos for 100+ businesses.\n\n12 months: ₹2,15,000 · Trial: first month at ₹25,000',
+                    time: '10:07 AM',
+                    status: 'read',
+                },
+                {
+                    id: 'm2',
+                    sender: 'contact',
+                    text: 'Hi! Welcome to Round Dot Media. How can we help you today?',
+                    time: '10:08 AM',
+                    status: 'received',
+                },
+            ],
+        } as any,
+        {
+            id: 'demo-2',
+            contactName: '+91 77779 47881',
+            phone: '+91 77779 47881',
+            channel: 'WhatsApp',
+            lastMessage: 'Could you share the travel date for your trip?',
+            time: '18h ago',
+            unread: 1,
+            windowRemaining: '5h 23m',
+            stage: 'Qualified',
+            label: 'Prospect',
+            dealValue: 45000,
+            status: 'open',
+            messages: [
+                {
+                    id: 'm3',
+                    sender: 'contact',
+                    text: 'Could you share the travel date for your trip?',
+                    time: 'Yesterday',
+                    status: 'received',
+                },
+            ],
+        } as any,
+    ];
     const [threads, setThreads] = useState<ChatThread[]>(initialThreads);
 
     const initialMsgMap: Record<string, ChatMessage[]> = {};
@@ -141,7 +196,13 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
         });
     }
 
-    const [selectedThread, setSelectedThread] = useState<ChatThread | null>(initialThreads[0] || null);
+    const [selectedThread, setSelectedThread] = useState<ChatThread | null>(() => {
+        // On small mobile screens (<768px), start on the conversation list so user sees their inbox list
+        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+            return null;
+        }
+        return initialThreads[0] || null;
+    });
     const [selectedHistoryFilter, setSelectedHistoryFilter] = useState('All');
     const [selectedChannelFilter, setSelectedChannelFilter] = useState('All channels');
     const [selectedStatusFilter, setSelectedStatusFilter] = useState<'all' | 'unread' | 'open' | 'resolved'>('all');
@@ -197,10 +258,21 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
     const [newChatPhone, setNewChatPhone] = useState('');
     const [newChatName, setNewChatName] = useState('');
     const [newChatMsgType, setNewChatMsgType] = useState<'template' | 'text'>('template');
-    const [newChatTemplate, setNewChatTemplate] = useState(metaTemplates[0]?.name || '');
+    const [newChatTemplateKey, setNewChatTemplateKey] = useState(
+        metaTemplates[0] ? `${metaTemplates[0].name}__${metaTemplates[0].language || 'en'}` : ''
+    );
     const [newChatMessage, setNewChatMessage] = useState('Hello! Welcome to our WhatsApp service.');
     const [isStartingChat, setIsStartingChat] = useState(false);
     const [newChatStatus, setNewChatStatus] = useState<{ success: boolean; message: string } | null>(null);
+
+    const selectedNewChatTemplate = useMemo(() => {
+        if (!newChatTemplateKey) return metaTemplates[0] || null;
+        const [tName, tLang] = newChatTemplateKey.split('__');
+        return metaTemplates.find((t: any) => t.name === tName && (t.language || 'en') === tLang)
+            || metaTemplates.find((t: any) => t.name === tName)
+            || metaTemplates[0]
+            || null;
+    }, [newChatTemplateKey, metaTemplates]);
 
     // Direct Template Send state for Active Chat
     const [showDirectTemplateModal, setShowDirectTemplateModal] = useState(false);
@@ -212,7 +284,12 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
 
     useEffect(() => {
         if (!newChatChannelId) { setMetaTemplates([]); return; }
-        api(`/channels/${newChatChannelId}/templates`).then(data => { setMetaTemplates(data.templates); setNewChatTemplate(data.templates[0]?.name ?? ''); setNewValues({ parameters: [] }); setNewHeaderFile(null); }).catch(error => setNewChatStatus({ success: false, message: error.message }));
+        api(`/channels/${newChatChannelId}/templates`).then(data => {
+            setMetaTemplates(data.templates);
+            setNewChatTemplateKey(data.templates[0] ? `${data.templates[0].name}__${data.templates[0].language || 'en'}` : '');
+            setNewValues({ parameters: [] });
+            setNewHeaderFile(null);
+        }).catch(error => setNewChatStatus({ success: false, message: error.message }));
     }, [newChatChannelId]);
     useEffect(() => {
         if (!selectedThread?.id) return;
@@ -256,9 +333,15 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
         setThreads(initialThreads);
         if (initialThreads.length > 0) {
             setSelectedThread((prev) => {
-                if (!prev) return initialThreads[0];
-                const found = initialThreads.find((t) => t.id === prev.id);
-                return found || initialThreads[0];
+                if (!prev) {
+                    // On desktop, select first thread; on mobile keep null so user stays on conversation list
+                    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+                        return initialThreads[0];
+                    }
+                    return null;
+                }
+                const found = initialThreads.find((t) => String(t.id) === String(prev.id));
+                return found || prev;
             });
             const updatedMsgMap: Record<string, ChatMessage[]> = {};
             initialThreads.forEach((t) => {
@@ -276,15 +359,19 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
     useEffect(() => {
         const interval = setInterval(async () => {
             try {
-                const res = await fetch('/inbox/sync');
+                const res = await fetch('/inbox/sync', {
+                    headers: { 'Accept': 'application/json' }
+                });
                 const data = await res.json();
                 if (data.success && Array.isArray(data.threads)) {
-                    setThreads(data.threads);
+                    setThreads(data.threads || []);
 
                     setSelectedThread((prev) => {
-                        if (!prev) return data.threads[0] || null;
-                        const match = data.threads.find((t: ChatThread) => t.id === prev.id);
-                        return match || (data.threads.length > 0 ? data.threads[0] : null);
+                        // If user has not selected a thread (e.g. viewing thread list on mobile), DO NOT force-open any chat!
+                        if (!prev) return null;
+                        const match = data.threads.find((t: ChatThread) => String(t.id) === String(prev.id));
+                        // Update with fresh properties from sync while preserving current state; DO NOT reset to null or threads[0]
+                        return match ? { ...prev, ...match } : prev;
                     });
 
                     // Update message map for threads that changed
@@ -433,11 +520,11 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                 body: templateRequestBody({
                     ...newValues,
                     consent_confirmed: consentConfirmed,
-                    template_language: metaTemplates.find(t => t.name === newChatTemplate)?.language,
+                    template_language: selectedNewChatTemplate?.language,
                     phone: newChatPhone,
                     name: newChatName,
                     type: newChatMsgType,
-                    template_name: newChatTemplate,
+                    template_name: selectedNewChatTemplate?.name,
                     message: newChatMessage,
                     channel_id: newChatChannelId,
                 }, newChatMsgType === 'template' ? newHeaderFile : null),
@@ -487,7 +574,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
             id: 'temp-tpl-' + Date.now(),
             sender: 'agent',
             text: optimisticContent,
-            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            time: new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }),
             status: 'pending',
         };
 
@@ -901,7 +988,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
             id: 'temp-' + Date.now(),
             sender: 'agent',
             text: fullMessageContent,
-            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            time: new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }),
             status: 'pending',
             attachment: currentAttachment || undefined,
         };
@@ -1005,28 +1092,30 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
         <>
             <Head title="Chat - Sathwara InfoTech | WhatsApp Business SaaS" />
 
-            {/* Clean Modern 2-Column WhatsApp Chat Layout - Single Screen, No Outer Scrollbar */}
-            <div className="flex flex-1 h-[calc(100dvh-64px)] max-h-[calc(100dvh-64px)] overflow-hidden bg-background">
-                {/* 1. Left Column: Conversation List */}
-                <div className="w-full sm:w-80 md:w-96 shrink-0 border-r border-border/80 flex flex-col bg-card">
+            {/* Clean Modern 2-Column WhatsApp Chat Layout - Fully Responsive for Mobile & Desktop */}
+            <div className="flex flex-1 h-[calc(100dvh-3.5rem)] sm:h-[calc(100dvh-4rem)] max-h-[calc(100dvh-3.5rem)] sm:max-h-[calc(100dvh-4rem)] overflow-hidden bg-background">
+                {/* 1. Left Column: Conversation List (Full width on mobile when no thread selected) */}
+                <div className={`w-full md:w-80 lg:w-96 shrink-0 border-r border-border/80 flex flex-col bg-card ${
+                    selectedThread ? 'hidden md:flex' : 'flex'
+                }`}>
                     {/* Search & Header */}
                     <div className="p-3.5 border-b border-border/80 space-y-2.5 bg-card">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <h2 className="text-sm font-bold text-foreground">Inbox</h2>
-                                <Badge className="bg-[#47b672]/15 text-[#28804c] dark:text-[#52c480] text-[11px] font-semibold border-0 px-2 py-0.5">
+                                <h2 className="text-base font-bold text-foreground">Chats</h2>
+                                <span className="text-sm font-semibold text-muted-foreground">
                                     {filteredThreads.length}
-                                </Badge>
+                                </span>
                             </div>
                             <div className="flex items-center gap-1.5">
                                 <Button
                                     size="sm"
                                     onClick={() => setShowNewChatDialog(true)}
-                                    className="bg-[#47b672] text-white hover:bg-[#349c5e] text-xs font-semibold h-7 px-2.5 gap-1 rounded-full shadow-2xs"
+                                    className="bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold h-7.5 px-3 gap-1 rounded-lg shadow-2xs"
                                     title="Start a new WhatsApp conversation with any phone number"
                                 >
                                     <Plus className="size-3.5" />
-                                    <span>New Chat</span>
+                                    <span>New chat</span>
                                 </Button>
                             </div>
                         </div>
@@ -1037,8 +1126,8 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search customer, phone, or message..."
-                                className="w-full rounded-lg border border-input bg-background pl-9 pr-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#47b672]"
+                                placeholder="Search name, phone or message"
+                                className="w-full rounded-lg border border-input bg-muted/40 pl-9 pr-3 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-600"
                             />
                         </div>
 
@@ -1230,68 +1319,63 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                     </div>
                 </div>
 
-                {/* 2. Right Column: Chat Conversation Thread OR Empty State */}
-                <div className="flex-1 flex flex-col bg-muted/20 overflow-hidden">
+                {/* 2. Right Column: Chat Conversation Thread OR Empty State (Full width on mobile when thread selected) */}
+                <div className={`flex-1 flex flex-col bg-muted/20 overflow-hidden ${
+                    selectedThread ? 'flex' : 'hidden md:flex'
+                }`}>
                     {selectedThread ? (
                         /* Active Conversation View */
                         <div className="flex flex-col h-full">
                             {/* Thread Header with Contact Options - Clean Compact, No Scrollbars */}
-                            <div className="min-h-13 border-b border-border/80 px-3.5 md:px-4 py-2 flex items-center justify-between bg-card shrink-0 gap-2">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#47b672]/15 text-[#28804c] dark:text-[#52c480] font-bold text-xs border border-[#47b672]/30">
+                            <div className="min-h-12 border-b border-border/80 px-2 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between bg-card shrink-0 gap-1.5 sm:gap-2">
+                                <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedThread(null)}
+                                        className="md:hidden -ml-1 mr-0.5 p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
+                                        title="Back to conversations list"
+                                        aria-label="Back to conversations"
+                                    >
+                                        <ArrowLeft className="size-4" />
+                                    </button>
+                                    <div className="flex size-7.5 sm:size-8 shrink-0 items-center justify-center rounded-full bg-[#47b672]/15 text-[#28804c] dark:text-[#52c480] font-bold text-xs border border-[#47b672]/30">
                                         {selectedThread.contactName.slice(0, 2).toUpperCase()}
                                     </div>
-                                    <div className="min-w-0 space-y-0.5">
-                                        <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
-                                            <h3 className="text-xs sm:text-sm font-bold text-foreground truncate max-w-[130px] sm:max-w-[200px] leading-tight">
+                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+                                            <h3 className="text-xs sm:text-sm font-bold text-foreground truncate leading-tight">
                                                 {selectedThread.contactName}
                                             </h3>
                                             <button
                                                 type="button"
                                                 onClick={handleOpenEditContact}
-                                                className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors shrink-0"
+                                                className="p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors shrink-0"
                                                 title="Edit Contact Name & Pipeline"
                                             >
-                                                <Pencil className="size-3" />
+                                                <Pencil className="size-2.5 sm:size-3" />
                                             </button>
-                                            <span className="rounded bg-[#47b672]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#28804c] dark:text-[#52c480] whitespace-nowrap shrink-0">
-                                                {selectedThread.channel}
-                                            </span>
-                                            <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold border inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${selectedThread.status === 'resolved'
-                                                    ? 'bg-muted text-muted-foreground border-border/70'
-                                                    : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
-                                                }`}>
-                                                <span className={`size-1.5 rounded-full ${selectedThread.status === 'resolved' ? 'bg-muted-foreground' : 'bg-emerald-500'}`} />
-                                                {selectedThread.status === 'resolved' ? 'Resolved' : 'Open'}
-                                            </span>
-                                            {selectedThread.stage && (
-                                                <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold border whitespace-nowrap shrink-0 ${STAGE_CONFIG[selectedThread.stage]?.badge || 'bg-muted text-muted-foreground'
-                                                    }`}>
-                                                    {STAGE_CONFIG[selectedThread.stage]?.icon || '🎯'} {selectedThread.stage}
-                                                </span>
-                                            )}
                                         </div>
-                                        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono leading-none">
+                                        <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] text-muted-foreground font-mono leading-none truncate">
                                             <span>{selectedThread.phone}</span>
                                             <button
                                                 type="button"
                                                 onClick={() => handleCopyPhone(selectedThread.phone)}
-                                                className="hover:text-foreground text-muted-foreground p-0.5 transition-colors"
+                                                className="hover:text-foreground text-muted-foreground p-0.5 transition-colors shrink-0"
                                                 title="Copy phone number"
                                             >
                                                 <Copy className="size-2.5" />
                                             </button>
                                             {copiedPhone && <span className="text-[9px] text-emerald-600 font-semibold font-sans">Copied!</span>}
                                             <span>•</span>
-                                            <span className="font-sans">Session Window:</span>
-                                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold font-sans">{selectedThread.windowRemaining}</span>
+                                            <span className={`font-sans text-[10px] font-semibold ${selectedThread.windowRemaining === 'Closed' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                                {selectedThread.windowRemaining === 'Closed' ? 'Closed' : `${selectedThread.windowRemaining} left`}
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* Header Action Buttons */}
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                    {/* Quick Mark Resolved / Reopen */}
+                                <div className="flex items-center gap-1 shrink-0">
                                     {selectedThread.status === 'resolved' ? (
                                         <Button
                                             type="button"
@@ -1310,30 +1394,25 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                             variant="outline"
                                             size="sm"
                                             onClick={() => handleToggleResolve('resolved')}
-                                            className="h-7 text-xs font-semibold gap-1 text-muted-foreground hover:text-emerald-700 hover:border-emerald-500/40 px-2.5 shadow-2xs"
+                                            className="h-7 w-7 sm:w-auto p-0 sm:px-2.5 text-xs font-semibold gap-1 text-muted-foreground hover:text-emerald-700 hover:border-emerald-500/40 shadow-2xs"
                                             title="Mark conversation as resolved"
                                         >
-                                            <CheckCircle2 className="size-3 text-emerald-600" />
+                                            <CheckCircle2 className="size-3.5 text-emerald-600" />
                                             <span className="hidden sm:inline">Resolve</span>
                                         </Button>
                                     )}
-
-                                    <Badge variant="outline" className="hidden lg:flex text-[10px] border-[#47b672]/40 text-[#28804c] dark:text-[#52c480] gap-1 py-0.5 px-2">
-                                        <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                        24h Window
-                                    </Badge>
                                 </div>
                             </div>
 
                             {/* Message Feed */}
                             <div
                                 ref={chatFeedRef}
-                                className="flex-1 overflow-y-auto p-5 space-y-3.5 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] dark:bg-[radial-gradient(#1f2937_1px,transparent_1px)] [background-size:16px_16px]"
+                                className="flex-1 overflow-y-auto p-2.5 sm:p-4 md:p-5 space-y-2 sm:space-y-3.5 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] dark:bg-[radial-gradient(#1f2937_1px,transparent_1px)] [background-size:16px_16px]"
                             >
                                 {(messages[selectedThread.id] || []).map((msg) => (
                                     <div
                                         key={msg.id}
-                                        className={`flex flex-col max-w-[70%] ${msg.sender === 'agent'
+                                        className={`flex flex-col max-w-[92%] sm:max-w-[85%] md:max-w-[70%] min-w-0 ${msg.sender === 'agent'
                                                 ? 'ml-auto items-end'
                                                 : msg.sender === 'bot'
                                                     ? 'mr-auto items-start'
@@ -1341,8 +1420,8 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                             }`}
                                     >
                                         <div
-                                            className={`rounded-2xl px-4 py-2.5 text-xs shadow-xs leading-relaxed ${msg.sender === 'agent'
-                                                    ? 'bg-[#d9fdd3] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef] rounded-tr-xs'
+                                            className={`rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs shadow-xs leading-relaxed max-w-full min-w-0 break-words [overflow-wrap:anywhere] [word-break:break-word] ${msg.sender === 'agent'
+                                                    ? 'bg-[#063b29] text-white dark:bg-[#005c4b] dark:text-[#e9edef] rounded-tr-xs'
                                                     : msg.sender === 'bot'
                                                         ? 'bg-card text-foreground border border-purple-500/30 rounded-tl-xs'
                                                         : 'bg-card text-foreground border border-border rounded-tl-xs'
@@ -1360,7 +1439,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
 
                                                 if (parsedAttachment) {
                                                     return (
-                                                        <div className="space-y-1.5 min-w-[220px] max-w-[320px] sm:max-w-[360px]">
+                                                        <div className="space-y-1.5 min-w-0 w-full max-w-[320px] sm:max-w-[360px]">
                                                             {/* Document Card */}
                                                             {parsedAttachment.fileType === 'image' && parsedAttachment.url ? (
                                                                 <div className="rounded-xl overflow-hidden border border-black/10 dark:border-white/10 max-w-xs shadow-xs">
@@ -1456,7 +1535,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                                     };
 
                                                     return (
-                                                        <div className="space-y-2 min-w-[240px] max-w-[340px] sm:max-w-[420px] pt-0.5">
+                                                        <div className="space-y-2 min-w-0 w-full max-w-full sm:max-w-[420px] pt-0.5 break-words [overflow-wrap:anywhere] [word-break:break-word]">
                                                             {/* Official WhatsApp Template Badge Header */}
                                                             <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-black/10 dark:border-white/10 text-[10px]">
                                                                 <div className="flex items-center gap-1.5 font-bold text-[#1e6e3c] dark:text-[#52c480]">
@@ -1492,7 +1571,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                                             )}
 
                                                             {/* Rendered Template Body (Hindi / Gujarati / English) */}
-                                                            <div className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap text-[#111b21] dark:text-[#e9edef] select-text">
+                                                            <div className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap text-[#111b21] dark:text-[#e9edef] select-text break-words [overflow-wrap:anywhere] [word-break:break-word]">
                                                                 {renderFormattedText(parsedTemplate.body)}
                                                             </div>
 
@@ -1690,7 +1769,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
 
                                 {/* 2. Interactive Emoji Picker Popover */}
                                 {showEmojiPicker && (
-                                    <div className="absolute bottom-16 left-3 z-50 w-72 sm:w-80 rounded-2xl border border-border bg-card p-3 shadow-2xl animate-in fade-in slide-in-from-bottom-2 space-y-2">
+                                    <div className="absolute bottom-16 left-2 right-2 sm:right-auto sm:left-3 z-50 max-w-[calc(100vw-1rem)] sm:w-80 rounded-2xl border border-border bg-card p-3 shadow-2xl animate-in fade-in slide-in-from-bottom-2 space-y-2">
                                         <div className="flex items-center justify-between border-b border-border/70 pb-2">
                                             <span className="text-xs font-bold text-foreground">Select Emoji</span>
                                             <button
@@ -1737,7 +1816,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
 
                                 {/* 3. Interactive Attachment Menu Popover */}
                                 {showAttachmentMenu && (
-                                    <div className="absolute bottom-16 left-10 z-50 w-64 rounded-2xl border border-border bg-card p-2 shadow-2xl animate-in fade-in slide-in-from-bottom-2 space-y-1">
+                                    <div className="absolute bottom-16 left-2 sm:left-10 z-50 w-[calc(100vw-2rem)] max-w-xs rounded-2xl border border-border bg-card p-2 shadow-2xl animate-in fade-in slide-in-from-bottom-2 space-y-1">
                                         <div className="flex items-center justify-between px-2 py-1 text-xs font-bold text-foreground border-b border-border/70 mb-1">
                                             <span>Attach Content</span>
                                             <button
@@ -1838,28 +1917,27 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
 
                                 {/* 24h Window Closed Warning Banner */}
                                 {selectedThread.windowRemaining === 'Closed' && (
-                                    <div className="flex items-center justify-between gap-2 px-3 py-1.5 mb-2 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-700 dark:text-amber-300">
-                                        <span className="flex items-center gap-1.5 font-medium">
-                                            <AlertCircle className="size-3.5 text-amber-600 shrink-0" />
-                                            24h customer window is closed. Custom text messages cannot be sent. Re-open chat with an approved Meta Template.
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 mb-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-700 dark:text-amber-300">
+                                        <span className="flex items-start sm:items-center gap-1.5 font-medium leading-tight min-w-0">
+                                            <AlertCircle className="size-3.5 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
+                                            <span>24h customer window is closed. Custom text messages cannot be sent. Re-open chat with an approved Meta Template.</span>
                                         </span>
                                         <Button
                                             type="button"
                                             size="sm"
                                             onClick={() => {
-
                                                 setShowDirectTemplateModal(true);
                                             }}
-                                            className="h-6 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white gap-1 px-2.5 shrink-0 font-semibold"
+                                            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 px-3 shrink-0 font-semibold w-full sm:w-auto cursor-pointer justify-center"
                                         >
                                             <Sparkles className="size-3" />
-                                            Send Template
+                                            <span>Send Template</span>
                                         </Button>
                                     </div>
                                 )}
 
                                 {/* Main Input Row */}
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1 sm:gap-2">
                                     <Button
                                         type="button"
                                         variant="ghost"
@@ -1868,7 +1946,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                             setShowEmojiPicker(!showEmojiPicker);
                                             setShowAttachmentMenu(false);
                                         }}
-                                        className={`size-8 p-0 transition-colors ${showEmojiPicker
+                                        className={`size-7.5 sm:size-8 p-0 shrink-0 transition-colors ${showEmojiPicker
                                                 ? 'bg-[#47b672]/20 text-[#28804c] dark:text-[#52c480]'
                                                 : 'text-muted-foreground hover:text-foreground'
                                             }`}
@@ -1885,7 +1963,7 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                             setShowAttachmentMenu(!showAttachmentMenu);
                                             setShowEmojiPicker(false);
                                         }}
-                                        className={`size-8 p-0 transition-colors ${showAttachmentMenu
+                                        className={`size-7.5 sm:size-8 p-0 shrink-0 transition-colors ${showAttachmentMenu
                                                 ? 'bg-[#47b672]/20 text-[#28804c] dark:text-[#52c480]'
                                                 : 'text-muted-foreground hover:text-foreground'
                                             }`}
@@ -1900,12 +1978,11 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => {
-
                                             setShowDirectTemplateModal(true);
                                             setShowAttachmentMenu(false);
                                             setShowEmojiPicker(false);
                                         }}
-                                        className="size-8 p-0 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 hover:bg-emerald-500/10 transition-colors"
+                                        className="size-7.5 sm:size-8 p-0 shrink-0 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 hover:bg-emerald-500/10 transition-colors"
                                         title="Send Approved WhatsApp Template directly"
                                     >
                                         <Sparkles className="size-4" />
@@ -1916,17 +1993,40 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                         type="text"
                                         value={replyText}
                                         onChange={(e) => setReplyText(e.target.value)}
-                                        placeholder={`Type a WhatsApp reply to ${selectedThread.contactName}...`}
-                                        className="flex-1 rounded-lg border border-input bg-background px-3.5 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#47b672]"
+                                        placeholder={`Type a reply...`}
+                                        className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#47b672]"
                                     />
                                     <Button
                                         type="submit"
                                         size="sm"
-                                        className="bg-[#47b672] text-white hover:bg-[#349c5e] text-xs font-semibold gap-1.5 px-4 shadow-sm"
+                                        className="bg-emerald-700 text-white hover:bg-emerald-800 text-xs font-semibold gap-1 px-3 sm:px-4 shrink-0 shadow-sm rounded-lg"
                                     >
                                         <Send className="size-3.5" />
-                                        <span>Send</span>
+                                        <span className="hidden sm:inline">Send</span>
                                     </Button>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setReplyText('Here is our price list and package details: ')}
+                                        className="rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted transition-colors"
+                                    >
+                                        Share price list
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setReplyText('Would you like to book a quick call? Let us know your preferred time.')}
+                                        className="rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted transition-colors"
+                                    >
+                                        Book a call
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setReplyText('Hi! Thanks for reaching out. How can we help you today?')}
+                                        className="rounded-lg border border-purple-200 dark:border-purple-800/50 bg-purple-50 dark:bg-purple-950/30 px-2.5 py-1 text-[11px] font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors"
+                                    >
+                                        ✦ Draft reply with AI
+                                    </button>
                                 </div>
                             </form>
                         </div>
@@ -1970,167 +2070,360 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                         </div>
                     )}
                 </div>
+
+                {/* Right CRM Context Panel */}
+                {selectedThread && (
+                    <div className="hidden lg:flex w-64 xl:w-72 shrink-0 flex-col border-l border-border/80 bg-card p-4 space-y-5 overflow-y-auto">
+                        {/* LEAD STAGE */}
+                        <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Lead stage</p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                                {['New', 'Qualified', 'Proposal sent', 'Deal won'].map((stage) => {
+                                    const currentStage = (selectedThread as any).stage || 'New';
+                                    const isActive = currentStage.toLowerCase() === stage.toLowerCase();
+                                    return (
+                                        <button
+                                            key={stage}
+                                            type="button"
+                                            className={`rounded-lg border px-2.5 py-2 text-xs font-semibold text-center transition-colors ${
+                                                isActive
+                                                    ? 'bg-emerald-700 text-white border-emerald-700'
+                                                    : 'bg-background text-foreground border-border hover:bg-muted'
+                                            }`}
+                                        >
+                                            {stage === 'New' ? 'New lead' : stage}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* DEAL VALUE */}
+                        <div className="space-y-1">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Deal value</p>
+                            <p className="text-2xl font-extrabold tracking-tight text-foreground">
+                                {(selectedThread as any).dealValue ? `₹${Number((selectedThread as any).dealValue).toLocaleString('en-IN')}` : '₹0'}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">Pipeline deal value</p>
+                        </div>
+
+                        {/* TAGS */}
+                        <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Tags</p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {((selectedThread as any).tags?.length
+                                    ? (selectedThread as any).tags
+                                    : [(selectedThread as any).label || 'Prospect']
+                                ).map((tag: string) => (
+                                    <span
+                                        key={tag}
+                                        className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400"
+                                    >
+                                        {tag}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* CONTACT */}
+                        <div className="space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Contact</p>
+                            <div className="space-y-2 text-xs">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Phone</span>
+                                    <span className="font-semibold text-foreground">{selectedThread.phone}</span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Channel</span>
+                                    <span className="font-semibold text-foreground">{(selectedThread as any).channel || 'WhatsApp'}</span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Status</span>
+                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 capitalize">
+                                        {selectedThread.status || 'open'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Start New Conversation Modal */}
             {showNewChatDialog && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 animate-in fade-in-50">
-                    <div role="dialog" aria-modal="true" aria-labelledby="new-chat-title" className="flex max-h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
-                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-                            <div className="flex items-center gap-2">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in-50">
+                    <div role="dialog" aria-modal="true" aria-labelledby="new-chat-title" className="flex max-h-[calc(100dvh-2.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xl">
+                        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/80 px-4 py-3 sm:px-5">
+                            <div className="flex items-center gap-2.5">
                                 <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#47b672]/15 text-[#47b672]">
                                     <Plus className="size-4" />
                                 </div>
                                 <div>
                                     <h3 id="new-chat-title" className="text-sm font-bold text-foreground">Start New WhatsApp Conversation</h3>
-                                    <p className="text-[11px] text-muted-foreground">Choose a recipient and prepare your message</p>
+                                    <p className="text-[11px] text-muted-foreground">Select recipient details and choose a template or message</p>
                                 </div>
                             </div>
-                            <button type="button" aria-label="Close new chat" onClick={() => setShowNewChatDialog(false)} className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+                            <button
+                                type="button"
+                                aria-label="Close new chat"
+                                onClick={() => setShowNewChatDialog(false)}
+                                className="size-7 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                            >
                                 <X className="size-4" />
                             </button>
                         </div>
                         <form onSubmit={handleStartNewChat} className="flex min-h-0 flex-1 flex-col overflow-hidden">
                             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
                                 {newChatStatus && (
-                                    <div role="status" className={`mb-3 rounded-lg border p-2.5 text-xs ${newChatStatus.success
+                                    <div role="status" className={`mb-3.5 rounded-lg border p-2.5 text-xs ${newChatStatus.success
                                         ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                                         : 'border-red-500/20 bg-red-500/10 text-red-700 dark:text-red-300'}`}>
                                         {newChatStatus.message}
                                     </div>
                                 )}
-                                <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(240px,0.8fr)_minmax(0,2fr)]">
-                                    <div className="min-w-0 space-y-3 lg:border-r lg:border-border lg:pr-4">
-                            {channels.length > 1 && (
-                                <div className="space-y-1">
-                                    <label className="text-xs font-semibold">Send From WhatsApp Number *</label>
-                                    <select
-                                        value={newChatChannelId}
-                                        onChange={(e) => setNewChatChannelId(e.target.value)}
-                                        className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                    >
-                                        {channels.map((ch: any) => (
-                                            <option key={ch.id} value={ch.id}>
-                                                {ch.name} ({ch.phone_number || ch.phone_number_id}) {ch.is_default ? '★ Default' : ''}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
+                                <div className="grid min-w-0 gap-4 sm:gap-5 md:grid-cols-2">
+                                    <div className="min-w-0 space-y-3.5">
+                                        {channels.length > 1 && (
+                                            <div className="space-y-1">
+                                                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                                                    <Phone className="size-3 text-muted-foreground" />
+                                                    Send From WhatsApp Number *
+                                                </label>
+                                                <select
+                                                    value={newChatChannelId}
+                                                    onChange={(e) => setNewChatChannelId(e.target.value)}
+                                                    className="w-full rounded-lg border border-input bg-background px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                                >
+                                                    {channels.map((ch: any) => (
+                                                        <option key={ch.id} value={ch.id}>
+                                                            {ch.name} ({ch.phone_number || ch.phone_number_id}) {ch.is_default ? '★ Default' : ''}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        )}
 
-                            <div className="grid grid-cols-1 gap-3">
-                                <div className="space-y-1">
-                                    <label className="text-xs font-semibold">Recipient Mobile Number *</label>
-                                    <input
-                                        type="text"
-                                        required
-                                        value={newChatPhone}
-                                        onChange={(e) => setNewChatPhone(e.target.value)}
-                                        placeholder="e.g. 919898096798"
-                                        className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs font-mono"
-                                    />
-                                    <span className="text-[10px] text-muted-foreground">Include country code (e.g. 91 for India)</span>
-                                </div>
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+                                                <span>Recipient Mobile Number *</span>
+                                                <span className="text-[10px] text-muted-foreground font-normal">Include country code</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={newChatPhone}
+                                                onChange={(e) => setNewChatPhone(e.target.value)}
+                                                placeholder="e.g. 919898096798"
+                                                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs font-mono placeholder:text-muted-foreground/60 placeholder:font-sans focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                            />
+                                        </div>
 
-                                <div className="space-y-1">
-                                    <label className="text-xs font-semibold">Contact Name (Optional)</label>
-                                    <input
-                                        type="text"
-                                        value={newChatName}
-                                        onChange={(e) => setNewChatName(e.target.value)}
-                                        placeholder="e.g. Rahul Patel"
-                                        className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs"
-                                    />
-                                    <span className="text-[10px] text-muted-foreground">Name saved in your contacts</span>
-                                </div>
-                            </div>
+                                        <div className="space-y-1">
+                                            <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+                                                <span>Contact Name (Optional)</span>
+                                                <span className="text-[10px] text-muted-foreground font-normal">For address book</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={newChatName}
+                                                onChange={(e) => setNewChatName(e.target.value)}
+                                                placeholder="e.g. Rahul Patel"
+                                                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                            />
+                                        </div>
 
-                            {/* Message Type Toggle */}
-                            <div className="space-y-1.5">
-                                <label className="text-xs font-semibold">Message Type</label>
-                                <div className="grid grid-cols-2 gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => setNewChatMsgType('template')}
-                                        className={`p-2.5 rounded-lg border text-left text-xs transition-all ${newChatMsgType === 'template'
-                                                ? 'border-[#47b672] bg-[#47b672]/10 ring-1 ring-[#47b672]'
-                                                : 'border-border bg-background hover:bg-muted/40'
-                                            }`}
-                                    >
-                                        <div className="font-semibold text-foreground">⚡ Approved Template</div>
-                                        <p className="text-[10px] text-muted-foreground mt-0.5">For contacts who consented to receive messages</p>
-                                    </button>
+                                        {/* Message Type Toggle */}
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs font-semibold text-foreground">Message Type</label>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setNewChatMsgType('template')}
+                                                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                                        newChatMsgType === 'template'
+                                                            ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500 shadow-2xs'
+                                                            : 'border-border bg-background hover:bg-muted/40'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                                                        <Zap className="size-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                                        <span>Meta Template</span>
+                                                    </div>
+                                                    <p className="text-[10px] text-muted-foreground mt-1 leading-snug">
+                                                        Initiates new chat with official template
+                                                    </p>
+                                                </button>
 
-                                    <button
-                                        type="button"
-                                        onClick={() => setNewChatMsgType('text')}
-                                        className={`p-2.5 rounded-lg border text-left text-xs transition-all ${newChatMsgType === 'text'
-                                                ? 'border-[#47b672] bg-[#47b672]/10 ring-1 ring-[#47b672]'
-                                                : 'border-border bg-background hover:bg-muted/40'
-                                            }`}
-                                    >
-                                        <div className="font-semibold text-foreground">💬 Custom Text</div>
-                                        <p className="text-[10px] text-muted-foreground mt-0.5">If customer messaged in last 24h</p>
-                                    </button>
-                                </div>
-                            </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setNewChatMsgType('text')}
+                                                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                                        newChatMsgType === 'text'
+                                                            ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500 shadow-2xs'
+                                                            : 'border-border bg-background hover:bg-muted/40'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                                                        <MessageSquare className="size-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                                        <span>Custom Text</span>
+                                                    </div>
+                                                    <p className="text-[10px] text-muted-foreground mt-1 leading-snug">
+                                                        For contacts active in 24h window
+                                                    </p>
+                                                </button>
+                                            </div>
+                                        </div>
 
-                                        <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/20 p-2.5 text-xs leading-relaxed">
-                                            <input type="checkbox" required checked={consentConfirmed} onChange={event => setConsentConfirmed(event.target.checked)} className="mt-0.5 shrink-0" />
-                                            This contact consented to receive messages.
+                                        {/* Consent Confirmation */}
+                                        <label className="flex items-start gap-2.5 rounded-xl border border-border/70 bg-muted/30 p-2.5 text-xs leading-relaxed cursor-pointer select-none hover:bg-muted/50 transition-colors">
+                                            <input
+                                                type="checkbox"
+                                                required
+                                                checked={consentConfirmed}
+                                                onChange={event => setConsentConfirmed(event.target.checked)}
+                                                className="mt-0.5 size-3.5 rounded border-border text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0"
+                                            />
+                                            <span className="text-[11px] text-muted-foreground leading-normal">
+                                                I confirm this contact gave consent to receive WhatsApp messages.
+                                            </span>
                                         </label>
                                     </div>
-                                    <div className="min-w-0">
-                            {newChatMsgType === 'template' ? (
-                                <div className="min-w-0 space-y-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
-                                    <label className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                                        Select Meta Approved Template *
-                                    </label>
-                                    <select
-                                        value={newChatTemplate}
-                                        onChange={(e) => { setNewChatTemplate(e.target.value); setNewValues({ parameters: [] }); setNewHeaderFile(null); }}
-                                        className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                    >
-                                        {metaTemplates.length > 0 ? (
-                                            metaTemplates.map((tpl: any) => (
-                                                <option key={tpl.name + tpl.language} value={tpl.name}>
-                                                    {tpl.name} ({tpl.language?.toUpperCase() || 'EN'}) · {templateMediaFormat(tpl) ? `${templateMediaFormat(tpl).toLowerCase()} header` : 'No header'}
-                                                </option>
-                                            ))
-                                        ) : (
-                                            <>
-                                                <option value="">No approved templates available</option>
-                                            </>
-                                        )}
-                                    </select>
-                                    <p className="text-[10px] text-emerald-700 dark:text-emerald-400">
-                                        Pre-approved templates land directly on the user's phone to start the conversation.
-                                    </p>
-                                    <TemplateFields template={metaTemplates.find(t => t.name === newChatTemplate) ?? null} value={newValues} onChange={setNewValues} mediaFile={newHeaderFile} onMediaFileChange={setNewHeaderFile} showContent layout="columns" />
-                                </div>
-                            ) : (
-                                <div className="space-y-1">
-                                    <label className="text-xs font-semibold">Message Text *</label>
-                                    <textarea
-                                        required
-                                        rows={8}
-                                        value={newChatMessage}
-                                        onChange={(e) => setNewChatMessage(e.target.value)}
-                                        placeholder="Type your WhatsApp message..."
-                                        className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs"
-                                    />
-                                </div>
-                            )}
 
+                                    {/* Right Column: Template Fields / Custom Text Area */}
+                                    <div className="min-w-0">
+                                        {newChatMsgType === 'template' ? (
+                                            <div className="min-w-0 space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3 sm:p-3.5">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <label className="text-xs font-semibold text-foreground">
+                                                        Select Meta Approved Template *
+                                                    </label>
+                                                    {metaTemplates.length > 0 && (
+                                                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-emerald-500/10 text-emerald-600">
+                                                            {metaTemplates.length} available
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {metaTemplates.length > 0 ? (
+                                                    <>
+                                                        <select
+                                                            value={newChatTemplateKey}
+                                                            onChange={(e) => {
+                                                                setNewChatTemplateKey(e.target.value);
+                                                                setNewValues({ parameters: [] });
+                                                                setNewHeaderFile(null);
+                                                            }}
+                                                            className="w-full rounded-lg border border-input bg-background px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer"
+                                                        >
+                                                            {metaTemplates.map((tpl: any) => {
+                                                                const key = `${tpl.name}__${tpl.language || 'en'}`;
+                                                                return (
+                                                                    <option key={key} value={key}>
+                                                                        {tpl.name} ({tpl.language?.toUpperCase() || 'EN'}) · {templateMediaFormat(tpl) ? `${templateMediaFormat(tpl).toLowerCase()} header` : 'No header'}
+                                                                    </option>
+                                                                );
+                                                            })}
+                                                        </select>
+                                                        <p className="text-[10px] text-muted-foreground">
+                                                            Pre-approved templates deliver directly to the contact to initiate the conversation window.
+                                                        </p>
+                                                        <TemplateFields
+                                                            template={selectedNewChatTemplate}
+                                                            value={newValues}
+                                                            onChange={setNewValues}
+                                                            mediaFile={newHeaderFile}
+                                                            onMediaFileChange={setNewHeaderFile}
+                                                            showContent
+                                                            layout="stacked"
+                                                        />
+                                                    </>
+                                                ) : (
+                                                    <div className="p-4 rounded-xl border border-dashed border-border/80 bg-background text-center space-y-2.5 my-1">
+                                                        <div className="size-9 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+                                                            <AlertCircle className="size-4.5" />
+                                                        </div>
+                                                        <div>
+                                                            <h4 className="text-xs font-bold text-foreground">No Approved Templates Synced</h4>
+                                                            <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+                                                                Your connected number does not have any approved templates synced yet. You can sync templates or switch to Custom Text.
+                                                            </p>
+                                                        </div>
+                                                        <div className="flex flex-col gap-1.5 pt-1">
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() => setNewChatMsgType('text')}
+                                                                className="h-7.5 text-xs font-semibold gap-1.5 w-full cursor-pointer hover:bg-muted"
+                                                            >
+                                                                <MessageSquare className="size-3 text-primary" />
+                                                                Switch to Custom Text Message
+                                                            </Button>
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                asChild
+                                                                variant="ghost"
+                                                                className="h-7 text-xs text-primary gap-1 w-full hover:bg-primary/10"
+                                                            >
+                                                                <Link href="/templates">
+                                                                    Open Templates Management ↗
+                                                                </Link>
+                                                            </Button>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3 sm:p-3.5">
+                                                <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+                                                    <span>Custom Message Text *</span>
+                                                    <span className="text-[10px] text-muted-foreground font-normal">Active 24h Window Required</span>
+                                                </label>
+                                                <textarea
+                                                    required
+                                                    rows={7}
+                                                    value={newChatMessage}
+                                                    onChange={(e) => setNewChatMessage(e.target.value)}
+                                                    placeholder="Type your WhatsApp message here..."
+                                                    className="w-full rounded-lg border border-input bg-background p-2.5 text-xs leading-relaxed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
+                                                />
+                                                <div className="p-2.5 bg-blue-500/10 rounded-lg border border-blue-500/20 text-[11px] text-blue-800 dark:text-blue-300 flex items-start gap-2 leading-relaxed">
+                                                    <Info className="size-3.5 text-blue-600 shrink-0 mt-0.5" />
+                                                    <span>
+                                                        <strong>Meta Policy Notice:</strong> Freeform messages only deliver if the customer has sent a message to your number within the last 24 hours. For cold/new outreach, please use an Approved Template.
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </div>
-                            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-muted/20 px-4 py-3 sm:px-5">
-                                <Button type="button" variant="ghost" size="sm" onClick={() => setShowNewChatDialog(false)} className="text-xs">Cancel</Button>
-                                <Button type="submit" size="sm" disabled={isStartingChat} className="gap-1.5 bg-[#47b672] px-4 text-xs font-semibold text-white shadow-sm hover:bg-[#349c5e]">
-                                    <Send className="size-3.5" />
-                                    {isStartingChat ? 'Sending & Opening...' : 'Start Chat & Send'}
-                                </Button>
+                            <div className="flex shrink-0 items-center justify-between border-t border-border/80 bg-muted/20 px-4 py-3 sm:px-5">
+                                <div className="text-[11px] text-muted-foreground hidden sm:flex items-center gap-1.5">
+                                    <span className="size-2 rounded-full bg-emerald-500" />
+                                    <span>Sending via <strong>{channels.find((c: any) => c.id === newChatChannelId)?.name || 'Default WhatsApp'}</strong></span>
+                                </div>
+                                <div className="flex items-center gap-2 ml-auto">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setShowNewChatDialog(false)}
+                                        className="h-8 text-xs rounded-lg cursor-pointer"
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        disabled={isStartingChat}
+                                        className="gap-1.5 bg-[#47b672] hover:bg-[#349c5e] text-white text-xs font-semibold h-8 px-4 rounded-lg shadow-2xs cursor-pointer"
+                                    >
+                                        <Send className="size-3" />
+                                        {isStartingChat ? 'Sending & Opening...' : 'Start Chat & Send'}
+                                    </Button>
+                                </div>
                             </div>
                         </form>
                     </div>

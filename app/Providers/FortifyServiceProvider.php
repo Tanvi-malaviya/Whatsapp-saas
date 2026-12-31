@@ -7,6 +7,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -36,7 +37,7 @@ class FortifyServiceProvider extends ServiceProvider
             $allowed = match ($panel) {
                 'admin' => $user->isSuperAdmin(),
                 'agent' => $user->isB2BAgent() || $user->isSuperAdmin(),
-                default => ! $user->isB2BAgent() || $user->isSuperAdmin(), // Allow Super Admin to also authenticate from regular login
+                default => true, // Allow all valid users (clients, partners, admins) to log in from standard login and redirect appropriately
             };
             if (! $allowed) { return null; }
             $request->session()->forget('support_workspace_id');

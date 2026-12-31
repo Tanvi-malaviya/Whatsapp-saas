@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Head, router } from '@inertiajs/react';
 import {
     Activity,
@@ -22,6 +22,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import {
     Dialog,
     DialogContent,
@@ -74,6 +75,26 @@ export default function SystemLogsPage({
     const [selectedAudit, setSelectedAudit] = useState<AuditLogItem | null>(null);
     const [isAuditOpen, setIsAuditOpen] = useState(false);
 
+    // Clear Webhooks Confirmation State
+    const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
+    const [isClearing, setIsClearing] = useState(false);
+
+    // Pagination State
+    const [webhookPage, setWebhookPage] = useState(1);
+    const [webhookPageSize, setWebhookPageSize] = useState(15);
+    const [auditPage, setAuditPage] = useState(1);
+    const [auditPageSize, setAuditPageSize] = useState(15);
+
+    const paginatedWebhooks = useMemo(() => {
+        const start = (webhookPage - 1) * webhookPageSize;
+        return webhooks.slice(start, start + webhookPageSize);
+    }, [webhooks, webhookPage, webhookPageSize]);
+
+    const paginatedAuditLogs = useMemo(() => {
+        const start = (auditPage - 1) * auditPageSize;
+        return auditLogs.slice(start, start + auditPageSize);
+    }, [auditLogs, auditPage, auditPageSize]);
+
     const copyToClipboard = (text: string) => {
         navigator.clipboard.writeText(text);
         setCopied(true);
@@ -88,9 +109,20 @@ export default function SystemLogsPage({
         router.post('/insights/system-logs/simulate-webhook', {}, { preserveScroll: true });
     };
 
-    const handleClearLogs = () => {
-        if (!confirm('Are you sure you want to clear all webhook inbox logs?')) return;
-        router.post('/insights/system-logs/clear', {}, { preserveScroll: true });
+    const handleConfirmClear = () => {
+        setIsClearing(true);
+        router.post(
+            '/insights/system-logs/clear',
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setIsClearing(false);
+                    setIsClearConfirmOpen(false);
+                },
+                onError: () => setIsClearing(false),
+            }
+        );
     };
 
     return (
@@ -123,7 +155,7 @@ export default function SystemLogsPage({
                             <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={handleClearLogs}
+                                onClick={() => setIsClearConfirmOpen(true)}
                                 className="h-9 px-3 text-xs font-semibold gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border-border"
                             >
                                 <Trash2 className="size-3.5" />
@@ -167,10 +199,6 @@ export default function SystemLogsPage({
                                         </button>
                                     ))}
                                 </div>
-
-                                <div className="text-[11px] text-muted-foreground font-medium">
-                                    Showing latest 50 webhook events
-                                </div>
                             </div>
 
                             {/* Webhooks Table */}
@@ -194,7 +222,7 @@ export default function SystemLogsPage({
                                                 </td>
                                             </tr>
                                         ) : (
-                                            webhooks.map((w) => {
+                                            paginatedWebhooks.map((w) => {
                                                 const isSuccess = w.status === 'processed';
                                                 const isFailed = w.status === 'failed';
                                                 const firstChange = w.payload?.entry?.[0]?.changes?.[0]?.field || 'messages';
@@ -271,6 +299,21 @@ export default function SystemLogsPage({
                                     </tbody>
                                 </table>
                             </div>
+                            <DataTablePagination
+                                currentPage={webhookPage}
+                                pageSize={webhookPageSize}
+                                totalItems={webhooks.length}
+                                onPageChange={(p) => {
+                                    setWebhookPage(p);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                onPageSizeChange={(newSize) => {
+                                    setWebhookPageSize(newSize);
+                                    setWebhookPage(1);
+                                }}
+                                pageSizeOptions={[10, 15, 30, 50]}
+                                itemLabel="events"
+                            />
                         </div>
                     </TabsContent>
 
@@ -307,7 +350,7 @@ export default function SystemLogsPage({
                                                 </td>
                                             </tr>
                                         ) : (
-                                            auditLogs.map((a) => (
+                                            paginatedAuditLogs.map((a) => (
                                                 <tr key={a.id} className="hover:bg-muted/30 transition-colors">
                                                     <td className="px-4 py-3 font-semibold text-foreground">
                                                         <span className="font-mono text-[11px] bg-muted px-1.5 py-0.5 rounded text-foreground">
@@ -372,6 +415,21 @@ export default function SystemLogsPage({
                                     </tbody>
                                 </table>
                             </div>
+                            <DataTablePagination
+                                currentPage={auditPage}
+                                pageSize={auditPageSize}
+                                totalItems={auditLogs.length}
+                                onPageChange={(p) => {
+                                    setAuditPage(p);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                onPageSizeChange={(newSize) => {
+                                    setAuditPageSize(newSize);
+                                    setAuditPage(1);
+                                }}
+                                pageSizeOptions={[10, 15, 30, 50]}
+                                itemLabel="logs"
+                            />
                         </div>
                     </TabsContent>
                 </Tabs>
@@ -436,6 +494,45 @@ export default function SystemLogsPage({
                         <DialogFooter className="pt-2">
                             <Button size="sm" onClick={() => setIsAuditOpen(false)}>
                                 Close
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+
+                {/* Dialog: Clear Webhooks Confirmation */}
+                <Dialog open={isClearConfirmOpen} onOpenChange={setIsClearConfirmOpen}>
+                    <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-[400px] p-5">
+                        <DialogHeader className="flex flex-col items-center text-center">
+                            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-rose-500/10 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 mb-2 shrink-0">
+                                <Trash2 className="size-6" />
+                            </div>
+                            <DialogTitle className="text-center text-base font-bold text-foreground">
+                                Clear Webhook Logs?
+                            </DialogTitle>
+                            <DialogDescription className="text-center text-xs text-muted-foreground pt-1 leading-relaxed">
+                                Are you sure you want to delete all webhook inbox logs? This will permanently remove all captured payloads for this workspace.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <DialogFooter className="flex flex-row gap-2 justify-center pt-4">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isClearing}
+                                onClick={() => setIsClearConfirmOpen(false)}
+                                className="flex-1 h-8 text-xs font-medium"
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                disabled={isClearing}
+                                onClick={handleConfirmClear}
+                                className="flex-1 h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-medium"
+                            >
+                                {isClearing ? 'Clearing...' : 'Yes, Clear All'}
                             </Button>
                         </DialogFooter>
                     </DialogContent>

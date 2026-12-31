@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -27,6 +27,7 @@ import {
     CheckSquare,
     Briefcase,
     Megaphone,
+    Instagram,
 } from 'lucide-react';
 import {
     Sidebar,
@@ -55,10 +56,17 @@ import { NavUser } from '@/components/nav-user';
 
 export function AppSidebar() {
     const { url } = usePage();
-    const { auth, tenant, inboxUnreadCount } = usePage().props as any;
-    const { state } = useSidebar();
+    const { auth, tenant, inboxUnreadCount, wallet } = usePage().props as any;
+    const { state, isMobile, setOpenMobile } = useSidebar();
     const isCollapsed = state === 'collapsed';
     const currentOrg = tenant?.current;
+
+    // Automatically close mobile sidebar upon navigation
+    useEffect(() => {
+        if (isMobile) {
+            setOpenMobile(false);
+        }
+    }, [url, isMobile, setOpenMobile]);
 
     // Expand Automation submenu automatically when inside bot/flows/agent
     const isInsideAutomation =
@@ -80,22 +88,58 @@ export function AppSidebar() {
             return current.startsWith('/settings/');
         }
 
+        if (target === '/instagram/channels') {
+            return current.startsWith('/instagram/channels');
+        }
+
+        if (target === '/instagram/automations') {
+            return current.startsWith('/instagram/automations');
+        }
+
         return current === target;
     };
 
-    const activeClass = 'bg-primary/10 text-primary font-semibold';
-    const inactiveClass = 'text-foreground/80 hover:bg-muted/70 hover:text-foreground';
+    const activeClass = '!bg-[#10b981] !text-slate-950 font-semibold rounded-lg [&_svg]:!text-slate-950 dark:!bg-[#10b981] dark:!text-white dark:[&_svg]:!text-white';
+    const inactiveClass = 'text-slate-300 hover:bg-slate-800/70 hover:text-white dark:text-slate-700 dark:hover:bg-slate-100 dark:hover:text-slate-900 rounded-lg';
 
     return (
-        <Sidebar collapsible="icon" variant="inset" className="border-r border-border bg-card">
+        <Sidebar
+            collapsible="icon"
+            variant="inset"
+            className="border-r border-slate-800/80 bg-[#0b111a] text-slate-200 h-svh [&_[data-sidebar=sidebar]]:bg-[#0b111a] [&_[data-sidebar=sidebar]]:text-slate-200 [&_[data-sidebar=group-label]]:text-slate-400 dark:border-slate-200 dark:bg-white dark:text-slate-900 dark:[&_[data-sidebar=sidebar]]:bg-white dark:[&_[data-sidebar=sidebar]]:text-slate-900 dark:[&_[data-sidebar=group-label]]:text-slate-500"
+            onClick={(e) => {
+                if (isMobile && (e.target as HTMLElement).closest('a')) {
+                    setOpenMobile(false);
+                }
+            }}
+        >
             {/* 1. Workspace Profile Header */}
-            <SidebarHeader className="border-b border-border/70 p-2 group-data-[collapsible=icon]:p-1.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
+            <SidebarHeader className="border-b border-slate-800/80 dark:border-slate-200 p-2 group-data-[collapsible=icon]:p-1.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
                 <WorkspaceSwitcher />
             </SidebarHeader>
 
             {/* 2. Main Navigation Items with 5 V2 Sections */}
-            <SidebarContent className="px-2 py-2 overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:rgba(156,163,175,0.3)_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border/60 hover:[&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full group-data-[collapsible=icon]:px-1 group-data-[collapsible=icon]:py-1.5 group-data-[collapsible=icon]:[scrollbar-width:none] group-data-[collapsible=icon]:[&::-webkit-scrollbar]:hidden">
+            <SidebarContent className="min-h-0 flex-1 px-2 py-2 overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:rgba(156,163,175,0.3)_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border/60 hover:[&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full group-data-[collapsible=icon]:px-1 group-data-[collapsible=icon]:py-1.5 group-data-[collapsible=icon]:[scrollbar-width:none] group-data-[collapsible=icon]:[&::-webkit-scrollbar]:hidden">
                 
+                {/* Wallet Card (Top of Sidebar, above Workspace) */}
+                <div className="mb-2 rounded-xl bg-slate-900 dark:bg-slate-800/80 p-3 text-white group-data-[collapsible=icon]:hidden">
+                    <div className="flex items-center justify-between gap-2">
+                        <div>
+                            <p className="text-[11px] font-medium text-slate-400">Wallet</p>
+                            <p className="text-base font-bold tracking-tight text-amber-400">
+                                {wallet?.total_balance_formatted ?? '₹0.00'}
+                            </p>
+                        </div>
+                        <Link
+                            href="/wallet"
+                            prefetch
+                            className="inline-flex items-center rounded-lg bg-emerald-500 hover:bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors"
+                        >
+                            Top up
+                        </Link>
+                    </div>
+                </div>
+
                 {/* ========================================================= */}
                 {/* SECTION 1: WORKSPACE */}
                 {/* ========================================================= */}
@@ -213,24 +257,6 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
 
-                    {/* Click-to-WhatsApp Ads (CTWA) */}
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={isActive('/campaigns/ads')}
-                            className={isActive('/campaigns/ads') ? activeClass : inactiveClass}
-                            tooltip="WhatsApp Ads (CTWA)"
-                        >
-                            <Link href="/campaigns/ads" prefetch className="flex items-center w-full">
-                                <Megaphone className="size-4 text-purple-600 dark:text-purple-400" />
-                                <span>WhatsApp Ads</span>
-                                <span className="ml-auto rounded bg-purple-500/10 px-1.5 py-0.5 text-[9px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wide group-data-[collapsible=icon]:hidden">
-                                    Ads
-                                </span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-
                     {/* Commerce & Catalog */}
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -249,115 +275,86 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
 
-                    {/* WhatsApp Automation (Submenu: Bot, Auto Responder, AI Agent) */}
+                </SidebarMenu>
+
+                {/* ========================================================= */}
+                {/* SECTION 2B: AUTOMATION */}
+                {/* ========================================================= */}
+                <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 select-none group-data-[collapsible=icon]:hidden">
+                    Automation
+                </div>
+                <div className="hidden group-data-[collapsible=icon]:block my-1 w-4 h-px bg-border/50 mx-auto" />
+                <SidebarMenu className="space-y-0.5">
                     <SidebarMenuItem>
-                        {isCollapsed ? (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <SidebarMenuButton
-                                        isActive={isInsideAutomation}
-                                        className={isInsideAutomation ? activeClass : inactiveClass}
-                                        tooltip="WhatsApp Automation"
-                                    >
-                                        <Zap className="size-4 text-amber-500" />
-                                        <span>WhatsApp Automation</span>
-                                    </SidebarMenuButton>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                    side="right"
-                                    align="start"
-                                    sideOffset={12}
-                                    className="w-48 p-1.5 shadow-xl rounded-xl border border-border bg-popover z-50 animate-in fade-in-0 zoom-in-95"
-                                >
-                                    <DropdownMenuLabel className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
-                                        WhatsApp Automation
-                                    </DropdownMenuLabel>
-                                    <DropdownMenuSeparator className="my-1" />
-                                    <DropdownMenuItem asChild className="rounded-lg cursor-pointer">
-                                        <Link
-                                            href="/flows"
-                                            prefetch
-                                            className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium ${isActive('/flows') ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground/80 hover:bg-muted/70'}`}
-                                        >
-                                            <GitBranch className="size-3.5 text-muted-foreground" />
-                                            <span>Bot</span>
-                                        </Link>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem asChild className="rounded-lg cursor-pointer">
-                                        <Link
-                                            href="/auto-responder"
-                                            prefetch
-                                            className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium ${isActive('/auto-responder') ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground/80 hover:bg-muted/70'}`}
-                                        >
-                                            <Zap className="size-3.5 text-amber-500" />
-                                            <span>Auto Responder</span>
-                                        </Link>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem asChild className="rounded-lg cursor-pointer">
-                                        <Link
-                                            href="/ai-agent"
-                                            prefetch
-                                            className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium ${isActive('/ai-agent') ? 'bg-primary/10 text-primary font-semibold' : 'text-foreground/80 hover:bg-muted/70'}`}
-                                        >
-                                            <Sparkles className="size-3.5 text-purple-600 dark:text-purple-400" />
-                                            <span>AI Agent</span>
-                                        </Link>
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        ) : (
-                            <>
-                                <SidebarMenuButton
-                                    onClick={() => setAutomationOpen(!automationOpen)}
-                                    className={isInsideAutomation ? 'font-semibold text-foreground' : inactiveClass}
-                                    tooltip="WhatsApp Automation"
-                                >
-                                    <Zap className="size-4 text-amber-500" />
-                                    <span className="flex-1 truncate">WhatsApp Automation</span>
-                                    {automationOpen ? (
-                                        <ChevronDown className="size-3.5 text-muted-foreground group-data-[collapsible=icon]:hidden" />
-                                    ) : (
-                                        <ChevronRight className="size-3.5 text-muted-foreground group-data-[collapsible=icon]:hidden" />
-                                    )}
-                                </SidebarMenuButton>
-
-                                {automationOpen && (
-                                    <SidebarMenuSub className="ml-4 mt-0.5 border-l border-border/80 pl-2 space-y-0.5 group-data-[collapsible=icon]:hidden">
-                                        <SidebarMenuSubItem>
-                                            <SidebarMenuSubButton asChild isActive={isActive('/flows')}>
-                                                <Link href="/flows" prefetch className={isActive('/flows') ? activeClass : inactiveClass}>
-                                                    <GitBranch className="size-3.5" />
-                                                    <span>Bot</span>
-                                                </Link>
-                                            </SidebarMenuSubButton>
-                                        </SidebarMenuSubItem>
-
-                                        <SidebarMenuSubItem>
-                                            <SidebarMenuSubButton asChild isActive={isActive('/auto-responder')}>
-                                                <Link href="/auto-responder" prefetch className={isActive('/auto-responder') ? activeClass : inactiveClass}>
-                                                    <Zap className="size-3.5 text-amber-500" />
-                                                    <span>Auto Responder</span>
-                                                </Link>
-                                            </SidebarMenuSubButton>
-                                        </SidebarMenuSubItem>
-
-                                        <SidebarMenuSubItem>
-                                            <SidebarMenuSubButton asChild isActive={isActive('/ai-agent')}>
-                                                <Link href="/ai-agent" prefetch className={isActive('/ai-agent') ? activeClass : inactiveClass}>
-                                                    <Sparkles className="size-3.5 text-purple-600 dark:text-purple-400" />
-                                                    <span>AI Agent</span>
-                                                </Link>
-                                            </SidebarMenuSubButton>
-                                        </SidebarMenuSubItem>
-                                    </SidebarMenuSub>
-                                )}
-                            </>
-                        )}
+                        <SidebarMenuButton asChild isActive={isActive('/flows')} className={isActive('/flows') ? activeClass : inactiveClass} tooltip="Bot flows">
+                            <Link href="/flows" prefetch>
+                                <GitBranch className="size-4" />
+                                <span>Bot flows</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton asChild isActive={isActive('/auto-responder')} className={isActive('/auto-responder') ? activeClass : inactiveClass} tooltip="Auto responder">
+                            <Link href="/auto-responder" prefetch>
+                                <Zap className="size-4 text-amber-500" />
+                                <span>Auto responder</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton asChild isActive={isActive('/ai-agent')} className={isActive('/ai-agent') ? activeClass : inactiveClass} tooltip="AI agent">
+                            <Link href="/ai-agent" prefetch>
+                                <Sparkles className="size-4 text-purple-600 dark:text-purple-400" />
+                                <span>AI agent</span>
+                            </Link>
+                        </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
 
                 {/* ========================================================= */}
-                {/* SECTION 3: CRM */}
+                {/* SECTION 3: INSTAGRAM (META) */}
+                {/* ========================================================= */}
+                <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 select-none group-data-[collapsible=icon]:hidden">
+                    Instagram
+                </div>
+                <div className="hidden group-data-[collapsible=icon]:block my-1 w-4 h-px bg-border/50 mx-auto" />
+                <SidebarMenu className="space-y-0.5">
+                    {/* Instagram Channels */}
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={isActive('/instagram/channels')}
+                            className={isActive('/instagram/channels') ? activeClass : inactiveClass}
+                            tooltip="Instagram Channels"
+                        >
+                            <Link href="/instagram/channels" prefetch className="flex items-center w-full">
+                                <Instagram className="size-4 text-pink-600 dark:text-pink-400" />
+                                <span>Channels</span>
+                                <span className="ml-auto flex items-center gap-1 rounded-full bg-pink-500/10 px-1.5 py-0.5 text-[9px] font-bold text-pink-600 group-data-[collapsible=icon]:hidden">
+                                    Meta
+                                </span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+
+                    {/* Comment-to-DM & Bot Automations */}
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={isActive('/instagram/automations')}
+                            className={isActive('/instagram/automations') ? activeClass : inactiveClass}
+                            tooltip="Instagram Bot & Automations"
+                        >
+                            <Link href="/instagram/automations" prefetch className="flex items-center w-full">
+                                <Zap className="size-4 text-purple-600 dark:text-purple-400" />
+                                <span>Comment &amp; DM Bot</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+
+                {/* ========================================================= */}
+                {/* SECTION 4: CRM */}
                 {/* ========================================================= */}
                 <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 select-none group-data-[collapsible=icon]:hidden">
                     CRM
@@ -436,20 +433,22 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
 
-                    {/* System & Webhook Logs (NEW) */}
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={isActive('/insights/system-logs')}
-                            className={isActive('/insights/system-logs') ? activeClass : inactiveClass}
-                            tooltip="System Logs"
-                        >
-                            <Link href="/insights/system-logs" prefetch>
-                                <Terminal className="size-4 text-cyan-600 dark:text-cyan-400" />
-                                <span>System Logs</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
+                    {/* System & Webhook Logs (SuperAdmin only) */}
+                    {auth?.isSuperAdmin && (
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={isActive('/insights/system-logs')}
+                                className={isActive('/insights/system-logs') ? activeClass : inactiveClass}
+                                tooltip="System Logs"
+                            >
+                                <Link href="/insights/system-logs" prefetch>
+                                    <Terminal className="size-4 text-cyan-600 dark:text-cyan-400" />
+                                    <span>System Logs</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    )}
 
                     {/* Message History */}
                     <SidebarMenuItem>
@@ -463,6 +462,21 @@ export function AppSidebar() {
                                 <History className="size-4" />
                                 <span>Message History</span>
                             </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+
+                {/* ========================================================= */}
+                {/* SECTION: ACCOUNT */}
+                {/* ========================================================= */}
+                <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 select-none group-data-[collapsible=icon]:hidden">
+                    Account
+                </div>
+                <div className="hidden group-data-[collapsible=icon]:block my-1 w-4 h-px bg-border/50 mx-auto" />
+                <SidebarMenu className="space-y-0.5">
+                    <SidebarMenuItem>
+                        <SidebarMenuButton asChild isActive={isActive('/subscription')} className={isActive('/subscription') ? activeClass : inactiveClass} tooltip="Subscription">
+                            <Link href="/subscription" prefetch><CreditCard className="size-4 text-emerald-600 dark:text-emerald-400" /><span>Subscription</span></Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
@@ -492,12 +506,6 @@ export function AppSidebar() {
                         </SidebarMenuItem>
                     )}
 
-                    {/* Subscription and messaging credits have separate pages. */}
-                    <SidebarMenuItem>
-                        <SidebarMenuButton asChild isActive={isActive('/subscription')} className={isActive('/subscription') ? activeClass : inactiveClass} tooltip="Subscription">
-                            <Link href="/subscription" prefetch><CreditCard className="size-4" /><span>Subscription</span></Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
                     <SidebarMenuItem>
                         <SidebarMenuButton asChild isActive={isActive('/wallet')} className={isActive('/wallet') ? activeClass : inactiveClass} tooltip="Wallet">
                             <Link href="/wallet" prefetch><Wallet className="size-4 text-emerald-600 dark:text-emerald-400" /><span>Wallet</span></Link>
@@ -519,20 +527,22 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
 
-                    {/* API & Developers */}
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={isActive('/developers')}
-                            className={isActive('/developers') ? activeClass : inactiveClass}
-                            tooltip="API & Docs"
-                        >
-                            <Link href="/developers" prefetch>
-                                <Terminal className="size-4 text-emerald-600 dark:text-emerald-400" />
-                                <span>API &amp; Docs</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
+                    {/* API & Developers (Only when AI Agent plan/option is active) */}
+                    {(currentOrg?.ai_agent_enabled || auth?.isSuperAdmin) && (
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={isActive('/developers')}
+                                className={isActive('/developers') ? activeClass : inactiveClass}
+                                tooltip="API & Docs"
+                            >
+                                <Link href="/developers" prefetch>
+                                    <Terminal className="size-4 text-emerald-600 dark:text-emerald-400" />
+                                    <span>API &amp; Docs</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    )}
 
                     {/* Help & In-App Documentation */}
                     <SidebarMenuItem>
@@ -552,7 +562,7 @@ export function AppSidebar() {
             </SidebarContent>
 
             {/* 3. Footer (User Profile & Workspace) */}
-            <SidebarFooter className="border-t border-border/70 p-2 group-data-[collapsible=icon]:p-1.5 shrink-0">
+            <SidebarFooter className="border-t border-slate-800/80 dark:border-slate-200 p-2 group-data-[collapsible=icon]:p-1.5 shrink-0">
                 <NavUser />
             </SidebarFooter>
             <SidebarRail />

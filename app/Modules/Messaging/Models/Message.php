@@ -16,6 +16,7 @@ class Message extends Model
     protected $fillable = [
         'conversation_id',
         'organization_id',
+        'channel_type',
         'metadata',
         'direction',
         'sender_type',

@@ -30,16 +30,20 @@ import {
     XCircle,
     BarChart2,
     Wallet as WalletIcon,
-    Megaphone,
     Upload,
     Download,
     FileSpreadsheet,
+    Smartphone,
+    ShieldCheck,
+    Trash2,
+    Zap,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { Label } from '@/components/ui/label';
 import {
     Dialog,
@@ -118,6 +122,7 @@ interface CampaignsPageProps {
     };
     maxContactsLimit?: number;
     messagingLimits?: { tier: string; dailyLimit: number | null; localRemaining: number | null; unlimited: boolean; batchLimit: number; configuredBatchLimit: number; source: 'meta' | 'saved' | 'unknown'; checkedAt: string | null };
+    isAllChannels?: boolean;
 }
 
 export default function CampaignsList({
@@ -131,6 +136,7 @@ export default function CampaignsList({
     wallet,
     maxContactsLimit = 2000,
     messagingLimits,
+    isAllChannels = false,
 }: CampaignsPageProps) {
     const { tenant } = usePage().props as any;
     const currentOrg = tenant?.current;
@@ -141,6 +147,45 @@ export default function CampaignsList({
     const [isConnectPromptOpen, setIsConnectPromptOpen] = useState(false);
 
     const [campaignActionBusy, setCampaignActionBusy] = useState<string | null>(null);
+    const [campaignSearch, setCampaignSearch] = useState('');
+    const [campaignStatusFilter, setCampaignStatusFilter] = useState<'all' | 'completed' | 'scheduled'>('all');
+
+    const totalMessagesSent = useMemo(() => {
+        return recentCampaigns.reduce((acc, c) => acc + (c.successCount || 0), 0);
+    }, [recentCampaigns]);
+
+    const completedCampaignsCount = useMemo(() => {
+        return recentCampaigns.filter((c) => c.status === 'completed').length;
+    }, [recentCampaigns]);
+
+    const scheduledCampaignsCount = useMemo(() => {
+        return recentCampaigns.filter((c) => c.status === 'scheduled' || c.status === 'paused' || c.isPaused).length;
+    }, [recentCampaigns]);
+
+    const filteredCampaigns = useMemo(() => {
+        return recentCampaigns.filter((camp) => {
+            const matchesSearch =
+                camp.name.toLowerCase().includes(campaignSearch.toLowerCase()) ||
+                camp.templateName.toLowerCase().includes(campaignSearch.toLowerCase()) ||
+                (camp.category && camp.category.toLowerCase().includes(campaignSearch.toLowerCase()));
+            if (!matchesSearch) return false;
+            if (campaignStatusFilter === 'completed') return camp.status === 'completed';
+            if (campaignStatusFilter === 'scheduled') return camp.status === 'scheduled' || camp.status === 'paused' || camp.isPaused;
+            return true;
+        });
+    }, [recentCampaigns, campaignSearch, campaignStatusFilter]);
+
+    const [campaignPage, setCampaignPage] = useState(1);
+    const [campaignPageSize, setCampaignPageSize] = useState(15);
+
+    useEffect(() => {
+        setCampaignPage(1);
+    }, [campaignSearch, campaignStatusFilter]);
+
+    const paginatedCampaigns = useMemo(() => {
+        const start = (campaignPage - 1) * campaignPageSize;
+        return filteredCampaigns.slice(start, start + campaignPageSize);
+    }, [filteredCampaigns, campaignPage, campaignPageSize]);
 
     // Broadcast Modal State
     const [isBroadcastOpen, setIsBroadcastOpen] = useState(false);
@@ -198,16 +243,55 @@ export default function CampaignsList({
         }
     };
 
-    const handleCancel = async (id: string) => {
-        if (!confirm('Are you sure you want to cancel this campaign? Any unsent queued messages will be refunded to your wallet.')) return;
+    const handleSendNow = async (id: string) => {
         setCampaignActionBusy(id);
         try {
-            await api(`/campaigns/${id}/cancel`, 'POST');
+            await api(`/campaigns/${id}/send-now`, 'POST');
             router.reload();
         } catch (e) {
             alert((e as Error).message);
         } finally {
             setCampaignActionBusy(null);
+        }
+    };
+
+    // Delete campaign modal state
+    const [deleteCampaignTarget, setDeleteCampaignTarget] = useState<CampaignHistoryItem | null>(null);
+    const [isDeletingCampaign, setIsDeletingCampaign] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
+
+    // Cancel campaign modal state
+    const [cancelCampaignTarget, setCancelCampaignTarget] = useState<CampaignHistoryItem | null>(null);
+    const [isCancellingCampaign, setIsCancellingCampaign] = useState(false);
+    const [cancelError, setCancelError] = useState<string | null>(null);
+
+    const confirmCancelCampaign = async () => {
+        if (!cancelCampaignTarget) return;
+        setIsCancellingCampaign(true);
+        setCancelError(null);
+        try {
+            await api(`/campaigns/${cancelCampaignTarget.id}/cancel`, 'POST');
+            setCancelCampaignTarget(null);
+            router.reload();
+        } catch (e) {
+            setCancelError((e as Error).message);
+        } finally {
+            setIsCancellingCampaign(false);
+        }
+    };
+
+    const confirmDeleteCampaign = async () => {
+        if (!deleteCampaignTarget) return;
+        setIsDeletingCampaign(true);
+        setDeleteError(null);
+        try {
+            await api(`/campaigns/${deleteCampaignTarget.id}`, 'DELETE');
+            setDeleteCampaignTarget(null);
+            router.reload();
+        } catch (e) {
+            setDeleteError((e as Error).message);
+        } finally {
+            setIsDeletingCampaign(false);
         }
     };
 
@@ -378,7 +462,8 @@ export default function CampaignsList({
     };
 
     const exportCampaignsExcel = () => {
-        const rows = recentCampaigns.map((c) => ({
+        const listToExport = filteredCampaigns.length > 0 ? filteredCampaigns : recentCampaigns;
+        const rows = listToExport.map((c) => ({
             'Campaign Name': c.name,
             'Template': c.templateName,
             'Language': c.templateLanguage,
@@ -491,50 +576,88 @@ export default function CampaignsList({
         <>
             <Head title="WhatsApp Broadcasts & Meta Campaigns - Sathwara InfoTech" />
 
-            <div className="flex flex-1 flex-col gap-4 sm:gap-5 p-3.5 sm:p-5 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden">
-                {/* Compact Action Toolbar */}
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-border/60 pb-3.5">
-                    <p className="text-xs sm:text-sm text-muted-foreground">
-                        Broadcast official Meta-approved WhatsApp templates to your audience with live delivery tracking.
-                    </p>
+            <div className="space-y-4 w-full px-4 sm:px-6 py-4 pb-12">
+                {/* Page Header */}
+                <div className="space-y-3">
+                    <div>
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                            Broadcasts
+                        </h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            Send one approved message to many opted-in contacts at once, and track who read it.
+                        </p>
+                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <Badge variant="outline" className="text-[11px]">Batch: {maxContactsLimit.toLocaleString()} · Meta: {messagingLimits?.unlimited ? 'Unlimited' : messagingLimits?.dailyLimit ? `${messagingLimits.dailyLimit.toLocaleString()}/24h` : 'Not verified'}{messagingLimits?.source === 'saved' ? ' (saved)' : ''}</Badge>
-                        <div className="flex items-center gap-1.5 bg-card border border-border px-2.5 h-9 rounded-lg text-xs shadow-2xs">
-                            <span className="text-[11px] text-muted-foreground font-medium">Sender:</span>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex items-center gap-2 bg-card border border-border/80 px-3 h-9 rounded-lg text-xs shadow-2xs max-w-full">
+                            <span className="text-muted-foreground font-medium shrink-0">Send from</span>
                             <select
                                 aria-label="Sender number"
-                                value={channel?.id ?? ''}
-                                onChange={(e) => router.get('/campaigns', { channel_id: e.target.value }, { preserveState: false })}
-                                className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
+                                value={isAllChannels ? 'all' : (channel?.id ?? '')}
+                                onChange={(e) => {
+                                    if (e.target.value === 'all') {
+                                        router.get('/campaigns', { channel_id: 'all' }, { preserveState: false });
+                                    } else if (e.target.value) {
+                                        router.get('/campaigns', { channel_id: e.target.value }, { preserveState: false });
+                                    } else {
+                                        router.get('/campaigns', {}, { preserveState: false });
+                                    }
+                                }}
+                                className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer truncate pr-1"
                             >
-                                <option value="">Select number</option>
-                                {channels.map((c) => (
+                                {(!channels || channels.length === 0) && (
+                                    <option value="">No channel connected</option>
+                                )}
+                                {channels?.map((c) => (
                                     <option value={c.id} key={c.id}>
                                         {c.name} · {c.phone_number}
                                     </option>
                                 ))}
+                                {channels && channels.length > 0 && (
+                                    <option value="all">All Numbers (Consolidated)</option>
+                                )}
                             </select>
                         </div>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            asChild
-                            className="text-xs h-9 gap-1.5 border-purple-500/30 text-purple-700 dark:text-purple-300 hover:bg-purple-500/10 font-semibold"
-                        >
-                            <Link href="/campaigns/ads">
-                                <Megaphone className="size-3.5" />
-                                WhatsApp Ads (CTWA)
-                            </Link>
-                        </Button>
+
                         <Button
                             size="sm"
                             onClick={handleNewCampaignClick}
-                            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-9 text-xs font-semibold shadow-xs px-3.5"
+                            className="bg-[#0d9466] hover:bg-[#0a7a54] text-white gap-1.5 h-9 text-xs font-semibold shadow-xs px-4 rounded-lg cursor-pointer shrink-0"
                         >
-                            <Plus className="size-4" />
-                            New Campaign
+                            <Send className="size-3.5" />
+                            New campaign
                         </Button>
+                    </div>
+                </div>
+
+                {/* 4 KPI Overview Metric Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+                        <p className="text-xs font-medium text-muted-foreground">Campaigns</p>
+                        <p className="text-2xl font-bold tabular-nums text-foreground mt-1.5">{recentCampaigns.length}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">{completedCampaignsCount} completed</p>
+                    </div>
+
+                    <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+                        <p className="text-xs font-medium text-muted-foreground">Messages sent</p>
+                        <p className="text-2xl font-bold tabular-nums text-foreground mt-1.5">{totalMessagesSent.toLocaleString()}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">Delivered successfully</p>
+                    </div>
+
+                    <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+                        <p className="text-xs font-medium text-muted-foreground">Daily limit</p>
+                        <p className="text-2xl font-bold tabular-nums text-foreground mt-1.5">
+                            {messagingLimits?.unlimited ? 'Unlimited' : (messagingLimits?.dailyLimit?.toLocaleString() || '250')}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-1">Contacts per 24 hours</p>
+                    </div>
+
+                    <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
+                        <p className="text-xs font-medium text-muted-foreground">Wallet credits</p>
+                        <p className="text-2xl font-bold tabular-nums text-amber-500 mt-1.5">
+                            {wallet?.total_balance_formatted || '₹0.00'}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-1">Pays for each message</p>
                     </div>
                 </div>
 
@@ -575,229 +698,397 @@ export default function CampaignsList({
 
                 {/* Recent Broadcast Campaigns History */}
                 {recentCampaigns.length > 0 && (
-                    <Card className="border-border shadow-2xs">
-                        <CardHeader className="pb-3 pt-3.5 px-4 sm:px-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-2">
-                                    <Clock className="size-4 text-primary" />
-                                    Recent Broadcast Activity
-                                </CardTitle>
-                                <div className="flex items-center gap-2.5">
-                                    <span className="text-[11px] text-muted-foreground">
-                                        {recentCampaigns.length} campaigns dispatched
+                    <div className="rounded-xl border border-border/70 bg-card overflow-hidden shadow-2xs">
+                        {/* Integrated Table Toolbar */}
+                        <div className="p-3 sm:px-4 border-b border-border/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-muted/20">
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+                                        <Clock className="size-3.5 text-primary" />
+                                        Recent Broadcast Activity
+                                    </h2>
+                                    <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-primary/10 text-primary">
+                                        {filteredCampaigns.length}
                                     </span>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={exportCampaignsExcel}
-                                        className="h-7 text-[11px] gap-1.5 border-border"
-                                    >
-                                        <Download className="size-3.5 text-emerald-600" />
-                                        Export Excel
-                                    </Button>
                                 </div>
+                                <p className="text-[11px] text-muted-foreground mt-0.5">
+                                    Performance, delivery status, and read analytics for dispatched campaigns.
+                                </p>
                             </div>
-                        </CardHeader>
-                        <CardContent className="p-0">
-                            <div className="overflow-x-auto">
-                                <table className="w-full min-w-[680px] text-left text-xs">
-                                    <thead className="bg-muted/40 border-y border-border/70 text-[11px] uppercase tracking-wider text-muted-foreground">
+
+                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                {/* Search */}
+                                <div className="relative flex-1 sm:w-52">
+                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3 text-muted-foreground" />
+                                    <Input
+                                        placeholder="Search campaigns..."
+                                        value={campaignSearch}
+                                        onChange={(e) => setCampaignSearch(e.target.value)}
+                                        className="pl-8 h-7.5 text-xs bg-background"
+                                    />
+                                </div>
+
+                                {/* Segmented Filter Pills */}
+                                <div className="inline-flex items-center gap-0.5 p-0.5 bg-muted/60 border border-border/60 rounded-lg shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => setCampaignStatusFilter('all')}
+                                        className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                                            campaignStatusFilter === 'all'
+                                                ? 'bg-background text-foreground shadow-2xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        }`}
+                                    >
+                                        All ({recentCampaigns.length})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setCampaignStatusFilter('completed')}
+                                        className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                                            campaignStatusFilter === 'completed'
+                                                ? 'bg-background text-emerald-600 dark:text-emerald-400 shadow-2xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        }`}
+                                    >
+                                        Completed ({completedCampaignsCount})
+                                    </button>
+                                    {scheduledCampaignsCount > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setCampaignStatusFilter('scheduled')}
+                                            className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                                                campaignStatusFilter === 'scheduled'
+                                                    ? 'bg-background text-amber-600 shadow-2xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            Scheduled ({scheduledCampaignsCount})
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* Export Excel */}
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={exportCampaignsExcel}
+                                    className="h-7.5 text-xs gap-1.5 border-border/80 rounded-lg shrink-0"
+                                >
+                                    <Download className="size-3 text-emerald-600" />
+                                    Export Excel
+                                </Button>
+                            </div>
+                        </div>
+
+                        {/* Table */}
+                        {filteredCampaigns.length > 0 ? (
+                            <>
+                                <div className="overflow-x-auto">
+                                <table className="w-full min-w-[700px] text-left text-xs">
+                                    <thead className="bg-muted/40 border-b border-border/70 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                                         <tr>
                                             <th className="py-2.5 px-4 font-semibold">Campaign Name</th>
                                             <th className="py-2.5 px-4 font-semibold">Template &amp; Category</th>
-                                            <th className="py-2.5 px-4 font-semibold">Recipients</th>
-                                            <th className="py-2.5 px-4 font-semibold">Cost</th>
-                                            <th className="py-2.5 px-4 font-semibold">Status</th>
+                                            <th className="py-2.5 px-4 font-semibold text-center">Recipients</th>
+                                            <th className="py-2.5 px-4 font-semibold text-right">Cost</th>
+                                            <th className="py-2.5 px-4 font-semibold text-center">Status</th>
                                             <th className="py-2.5 px-4 font-semibold text-center">Actions</th>
-                                            <th className="py-2.5 px-4 font-semibold text-right">Date</th>
+                                            <th className="py-2.5 px-4 font-semibold text-right">Date &amp; Time</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border/50">
-                                        {recentCampaigns.map((camp) => (
-                                            <tr key={camp.id} className="hover:bg-muted/30 transition-colors">
-                                                <td className="py-2.5 px-4 font-medium text-foreground">
-                                                    <Link
-                                                        href={`/campaigns/${camp.id}/analytics`}
-                                                        className="font-semibold text-foreground hover:text-primary hover:underline text-left cursor-pointer"
-                                                        title="Click to view detailed campaign analytics"
-                                                    >
-                                                        {camp.name}
-                                                    </Link>
-                                                    {camp.scheduledAt && camp.status === 'scheduled' && <p className="mt-1 text-[10px] text-muted-foreground">Scheduled: {new Date(camp.scheduledAt).toLocaleString()}</p>}
-                                                </td>
-                                                <td className="py-2.5 px-4">
-                                                    <span className="font-mono text-[11px] text-foreground">{camp.templateName}</span>
-                                                    <div className="text-[10px] text-muted-foreground uppercase">{camp.category || 'MARKETING'} ({camp.templateLanguage})</div>
-                                                </td>
-                                                <td className="py-2.5 px-4 text-foreground font-semibold">
-                                                    {camp.successCount} / {camp.recipientsCount}
-                                                    {camp.failedCount > 0 && (
-                                                        <span className="text-destructive text-[10px] ml-1">
-                                                            ({camp.failedCount} failed)
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="py-2.5 px-4 font-medium text-foreground">
-                                                    {camp.costFormatted || `₹${((camp.recipientsCount * 0.88)).toFixed(2)}`}
-                                                </td>
-                                                <td className="py-2.5 px-4">
-                                                    <span
-                                                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                                            camp.status === 'completed'
-                                                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                                                                : camp.status === 'paused' || camp.status === 'scheduled'
-                                                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                                                                : camp.status === 'cancelled'
-                                                                ? 'bg-muted text-muted-foreground'
-                                                                : camp.status === 'processing' || camp.status === 'queued'
-                                                                ? 'bg-blue-500/10 text-blue-600'
-                                                                : 'bg-destructive/10 text-destructive'
-                                                        }`}
-                                                    >
-                                                        <span
-                                                            className={`size-1.5 rounded-full ${
-                                                                camp.status === 'completed'
-                                                                    ? 'bg-emerald-500'
-                                                                    : camp.status === 'paused' || camp.status === 'scheduled'
-                                                                    ? 'bg-amber-500'
-                                                                    : camp.status === 'processing' || camp.status === 'queued'
-                                                                    ? 'bg-blue-500 animate-pulse'
-                                                                    : 'bg-destructive'
-                                                            }`}
-                                                        />
-                                                        {camp.isPaused ? 'Paused' : camp.status}
-                                                    </span>
-                                                </td>
-                                                <td className="py-2.5 px-4 text-center">
-                                                    <div className="flex items-center justify-center gap-1.5">
-                                                        {/* Pause / Resume Controls */}
-                                                        {camp.status !== 'completed' && camp.status !== 'cancelled' && (
-                                                            <>
-                                                                {camp.isPaused || camp.status === 'paused' ? (
-                                                                    <Button
-                                                                        size="icon"
-                                                                        variant="ghost"
-                                                                        className="size-6 text-emerald-600 hover:bg-emerald-500/10"
-                                                                        title="Resume Campaign"
-                                                                        disabled={campaignActionBusy === camp.id}
-                                                                        onClick={() => handleResume(camp.id)}
-                                                                    >
-                                                                        <Play className="size-3" />
-                                                                    </Button>
-                                                                ) : (
-                                                                    <Button
-                                                                        size="icon"
-                                                                        variant="ghost"
-                                                                        className="size-6 text-amber-600 hover:bg-amber-500/10"
-                                                                        title="Pause Campaign"
-                                                                        disabled={campaignActionBusy === camp.id}
-                                                                        onClick={() => handlePause(camp.id)}
-                                                                    >
-                                                                        <Pause className="size-3" />
-                                                                    </Button>
-                                                                )}
+                                        {paginatedCampaigns.map((camp) => {
+                                            const parts = camp.date.split(' ');
+                                            const hasTime = parts.length >= 3 && camp.date.includes(':');
+                                            const dateText = hasTime ? parts.slice(0, 3).join(' ') : camp.date;
+                                            const timeText = hasTime ? parts.slice(3).join(' ') : '';
 
-                                                                <Button
-                                                                    size="icon"
-                                                                    variant="ghost"
-                                                                    className="size-6 text-destructive hover:bg-destructive/10"
-                                                                    title="Cancel & Refund Campaign"
-                                                                    disabled={campaignActionBusy === camp.id}
-                                                                    onClick={() => handleCancel(camp.id)}
-                                                                >
-                                                                    <XCircle className="size-3" />
-                                                                </Button>
-                                                            </>
-                                                        )}
-
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            asChild
-                                                            className="h-6.5 text-[11px] gap-1 px-2 border-primary/30 text-primary hover:bg-primary/10 font-semibold cursor-pointer"
-                                                            title="View Delivery Performance, Read Rate & Replies"
+                                            return (
+                                                <tr key={camp.id} className="hover:bg-muted/30 transition-colors">
+                                                    <td className="py-2.5 px-4 font-medium text-foreground max-w-[240px]">
+                                                        <Link
+                                                            href={`/campaigns/${camp.id}/analytics`}
+                                                            className="font-semibold text-foreground hover:text-primary hover:underline text-left cursor-pointer line-clamp-1"
+                                                            title="Click to view detailed campaign analytics"
                                                         >
-                                                            <Link href={`/campaigns/${camp.id}/analytics`}>
-                                                                <BarChart2 className="size-3" />
-                                                                Analytics
-                                                            </Link>
-                                                        </Button>
-                                                    </div>
-                                                </td>
-                                                <td className="py-2.5 px-4 text-right text-[11px] text-muted-foreground font-mono">
-                                                    {camp.date}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                                            {camp.name}
+                                                        </Link>
+                                                        {camp.scheduledAt && camp.status === 'scheduled' && (
+                                                            <div className="mt-1 flex items-center gap-1 text-[10px] text-amber-600 font-medium">
+                                                                <Clock className="size-2.5" />
+                                                                <span>Scheduled: {new Date(camp.scheduledAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</span>
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-2.5 px-4">
+                                                        <span className="font-mono text-[11px] font-medium text-foreground px-1.5 py-0.5 rounded bg-muted/60 border border-border/60">
+                                                            {camp.templateName}
+                                                        </span>
+                                                        <div className="text-[10px] text-muted-foreground uppercase font-medium mt-1">
+                                                            {camp.category || 'MARKETING'} ({camp.templateLanguage})
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-2.5 px-4 text-center">
+                                                        <div className="inline-flex items-center gap-1 font-bold tabular-nums text-foreground">
+                                                            <span>{camp.successCount} / {camp.recipientsCount}</span>
+                                                            {camp.successCount === camp.recipientsCount && (
+                                                                <CheckCircle2 className="size-3 text-emerald-600" />
+                                                            )}
+                                                        </div>
+                                                        {camp.failedCount > 0 && (
+                                                            <div className="text-[10px] text-destructive font-medium">
+                                                                {camp.failedCount} failed
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-2.5 px-4 text-right font-bold tabular-nums text-foreground">
+                                                        {camp.costFormatted || `₹${((camp.recipientsCount * 0.88)).toFixed(2)}`}
+                                                    </td>
+                                                    <td className="py-2.5 px-4 text-center">
+                                                        <span
+                                                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                                                camp.status === 'completed'
+                                                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                                                    : camp.status === 'paused' || camp.status === 'scheduled'
+                                                                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                                                    : camp.status === 'cancelled'
+                                                                    ? 'bg-muted text-muted-foreground'
+                                                                    : camp.status === 'processing' || camp.status === 'queued'
+                                                                    ? 'bg-blue-500/10 text-blue-600'
+                                                                    : 'bg-destructive/10 text-destructive'
+                                                            }`}
+                                                        >
+                                                            <span
+                                                                className={`size-1.5 rounded-full ${
+                                                                    camp.status === 'completed'
+                                                                        ? 'bg-emerald-500'
+                                                                        : camp.status === 'paused' || camp.status === 'scheduled'
+                                                                        ? 'bg-amber-500'
+                                                                        : camp.status === 'processing' || camp.status === 'queued'
+                                                                        ? 'bg-blue-500 animate-pulse'
+                                                                        : 'bg-destructive'
+                                                                }`}
+                                                            />
+                                                            {camp.isPaused ? 'Paused' : camp.status}
+                                                        </span>
+                                                    </td>
+                                                    <td className="py-2.5 px-4 text-center">
+                                                        <div className="flex items-center justify-center gap-1.5">
+                                                            {/* Pause / Resume Controls */}
+                                                            {camp.status !== 'completed' && camp.status !== 'cancelled' && (
+                                                                <>
+                                                                    {camp.isPaused || camp.status === 'paused' ? (
+                                                                        <Button
+                                                                            size="icon"
+                                                                            variant="ghost"
+                                                                            className="size-6 text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
+                                                                            title="Resume Campaign"
+                                                                            disabled={campaignActionBusy === camp.id}
+                                                                            onClick={() => handleResume(camp.id)}
+                                                                        >
+                                                                            <Play className="size-3" />
+                                                                        </Button>
+                                                                    ) : (
+                                                                        <Button
+                                                                            size="icon"
+                                                                            variant="ghost"
+                                                                            className="size-6 text-amber-600 hover:bg-amber-500/10 cursor-pointer"
+                                                                            title="Pause Campaign"
+                                                                            disabled={campaignActionBusy === camp.id}
+                                                                            onClick={() => handlePause(camp.id)}
+                                                                        >
+                                                                            <Pause className="size-3" />
+                                                                        </Button>
+                                                                    )}
+
+                                                                    {/* Send Now (Instant Dispatch for Queued / Processing / Paused) */}
+                                                                    {(camp.status === 'queued' || camp.status === 'processing' || camp.status === 'paused') && (
+                                                                        <Button
+                                                                            size="icon"
+                                                                            variant="ghost"
+                                                                            className="size-6 text-sky-600 hover:bg-sky-500/10 cursor-pointer"
+                                                                            title="Send Now (Dispatch Queued Messages Immediately)"
+                                                                            disabled={campaignActionBusy === camp.id}
+                                                                            onClick={() => handleSendNow(camp.id)}
+                                                                        >
+                                                                            {campaignActionBusy === camp.id ? (
+                                                                                <Loader2 className="size-3 animate-spin text-sky-600" />
+                                                                            ) : (
+                                                                                <Zap className="size-3 fill-sky-600 text-sky-600" />
+                                                                            )}
+                                                                        </Button>
+                                                                    )}
+
+                                                                    <Button
+                                                                        size="icon"
+                                                                        variant="ghost"
+                                                                        className="size-6 text-destructive hover:bg-destructive/10 cursor-pointer"
+                                                                        title="Cancel & Refund Campaign"
+                                                                        disabled={campaignActionBusy === camp.id}
+                                                                        onClick={() => {
+                                                                            setCancelError(null);
+                                                                            setCancelCampaignTarget(camp);
+                                                                        }}
+                                                                    >
+                                                                        <XCircle className="size-3" />
+                                                                    </Button>
+                                                                </>
+                                                            )}
+
+                                                            <Button
+                                                                size="sm"
+                                                                variant="outline"
+                                                                asChild
+                                                                className="h-6.5 text-[11px] gap-1 px-2 border-primary/30 text-primary hover:bg-primary/10 font-semibold cursor-pointer"
+                                                                title="View Delivery Performance, Read Rate & Replies"
+                                                            >
+                                                                <Link href={`/campaigns/${camp.id}/analytics`}>
+                                                                    <BarChart2 className="size-3" />
+                                                                    Analytics
+                                                                </Link>
+                                                            </Button>
+
+                                                            <Button
+                                                                size="icon"
+                                                                variant="ghost"
+                                                                className="size-6 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+                                                                title="Delete Campaign"
+                                                                disabled={campaignActionBusy === camp.id}
+                                                                onClick={() => {
+                                                                    setDeleteError(null);
+                                                                    setDeleteCampaignTarget(camp);
+                                                                }}
+                                                            >
+                                                                <Trash2 className="size-3" />
+                                                            </Button>
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                                                        <div className="text-xs font-semibold text-foreground">{dateText}</div>
+                                                        {timeText && <div className="text-[10px] text-muted-foreground font-mono">{timeText}</div>}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
                             </div>
-                        </CardContent>
-                    </Card>
+                            <DataTablePagination
+                                currentPage={campaignPage}
+                                pageSize={campaignPageSize}
+                                totalItems={filteredCampaigns.length}
+                                onPageChange={(p) => {
+                                    setCampaignPage(p);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                onPageSizeChange={(newSize) => {
+                                    setCampaignPageSize(newSize);
+                                    setCampaignPage(1);
+                                }}
+                                pageSizeOptions={[10, 15, 30, 50]}
+                                itemLabel="campaigns"
+                            />
+                        </>
+                    ) : (
+                            <div className="p-8 text-center text-xs text-muted-foreground">
+                                No campaigns match your current search or filter.
+                            </div>
+                        )}
+                    </div>
                 )}
 
                 {/* Empty State when no campaigns have been launched yet */}
                 {recentCampaigns.length === 0 && (
-                    <div className="flex flex-col items-center justify-center p-12 text-center bg-card rounded-2xl border border-dashed border-border shadow-2xs space-y-3 my-4">
-                        <div className="size-14 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                            <Send className="size-7" />
-                        </div>
-                        <div className="max-w-md space-y-1">
-                            <h3 className="text-base font-bold text-foreground">
-                                No Broadcast Campaigns Dispatched Yet
+                    <div className="bg-card rounded-2xl border border-border/80 p-6 sm:p-8 shadow-2xs space-y-6 my-4">
+                        <div className="text-center max-w-xl mx-auto space-y-2">
+                            <span className="inline-block rounded-full bg-amber-500/10 px-3 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                                No campaigns yet
+                            </span>
+                            <h3 className="text-lg sm:text-xl font-bold text-foreground">
+                                Send your first broadcast in 3 steps
                             </h3>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                Broadcast verified WhatsApp templates to your contact list or segment with live delivery status. Templates will be selected when composing your campaign.
+                                WhatsApp only allows broadcasts with a Meta-approved template. Start there — approval usually takes a few minutes to a few hours.
                             </p>
                         </div>
-                        <Button
-                            onClick={handleNewCampaignClick}
-                            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 text-xs font-semibold h-9 shadow-xs mt-2"
-                        >
-                            <Plus className="size-4" />
-                            Create First Broadcast Campaign
-                        </Button>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-2.5 flex flex-col justify-between">
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-700 text-white text-xs font-bold">1</span>
+                                        <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600">Start here</span>
+                                    </div>
+                                    <h4 className="text-sm font-bold text-foreground">Get a template approved</h4>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                        Write your message once and submit it to Meta for approval.
+                                    </p>
+                                </div>
+                                <Link href="/templates" className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400">
+                                    Create template →
+                                </Link>
+                            </div>
+
+                            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-2.5 flex flex-col justify-between">
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-700 text-white text-xs font-bold">2</span>
+                                        <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600">Ready</span>
+                                    </div>
+                                    <h4 className="text-sm font-bold text-foreground">Pick who gets it</h4>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                        Choose a segment — for example &quot;All opted-in contacts&quot;.
+                                    </p>
+                                </div>
+                                <Link href="/segments" className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400">
+                                    View segments →
+                                </Link>
+                            </div>
+
+                            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-2.5 flex flex-col justify-between">
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-700 text-white text-xs font-bold">3</span>
+                                        <span className="text-[10px] font-semibold text-muted-foreground">Locked</span>
+                                    </div>
+                                    <h4 className="text-sm font-bold text-foreground">Send or schedule</h4>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                        Send now or pick a time. Watch sent, delivered and read live.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleNewCampaignClick}
+                                    className="text-left text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 cursor-pointer"
+                                >
+                                    New campaign →
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 )}
 
-                {/* Broadcast Guide & Quick Link Card */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Card className="border-border shadow-2xs">
-                        <CardHeader className="pb-2 pt-3.5 px-4">
-                            <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-2">
-                                <FileText className="size-4 text-primary" />
-                                WhatsApp Templates Management
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="px-4 pb-3.5 text-xs text-muted-foreground space-y-2">
-                            <p>
-                                Templates are selected when you click <strong>New Campaign</strong>. To create new templates, submit them to Meta, or sync approved templates for your WhatsApp number:
-                            </p>
-                            <Button variant="outline" size="sm" asChild className="h-7 text-xs">
-                                <Link href="/templates">
-                                    Open Templates Management &rarr;
-                                </Link>
-                            </Button>
-                        </CardContent>
-                    </Card>
-
-                    <Card className="border-border shadow-2xs">
-                        <CardHeader className="pb-2 pt-3.5 px-4">
-                            <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-2">
-                                <Sparkles className="size-4 text-amber-500" />
-                                Meta Broadcast Rules &amp; Compliance
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="px-4 pb-3.5 text-xs text-muted-foreground space-y-1.5">
-                            <p>
-                                • Marketing and Utility campaigns must use official Meta-approved templates.
-                            </p>
-                            <p>
-                                • Recipients must have opted in. High opt-out or block rates lower your Meta quality rating.
-                            </p>
-                        </CardContent>
-                    </Card>
+                {/* Stay safe with Meta */}
+                <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                        <h3 className="text-sm font-bold text-foreground">Stay safe with Meta</h3>
+                        <p className="text-xs text-muted-foreground">Follow these and your number keeps a good quality rating.</p>
+                    </div>
+                    <div className="space-y-2 text-xs text-foreground">
+                        <div className="flex items-center gap-2">
+                            <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 text-[11px] font-bold">✓</span>
+                            <span>Only message contacts who opted in.</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 text-[11px] font-bold">✓</span>
+                            <span>Marketing and utility broadcasts must use approved templates.</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="flex size-5 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 text-[11px] font-bold">!</span>
+                            <span>Many blocks or reports lower your quality rating and daily limit.</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -856,18 +1147,32 @@ export default function CampaignsList({
                                 {broadcastResult.message}
                             </div>}
 
-                            <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                                <div className="min-w-0 space-y-1">
-                                    <Label htmlFor="broadcast-campaign-name" className="text-xs font-semibold">Campaign Name</Label>
-                                    <Input id="broadcast-campaign-name" value={campaignName} onChange={event => setCampaignName(event.target.value)} placeholder="e.g. Festival Offer" className="text-xs" required />
-                                </div>
+                            <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                                 <div className="min-w-0 space-y-1">
                                     <Label htmlFor="broadcast-template" className="text-xs font-semibold">Select Meta Template</Label>
-                                    <select id="broadcast-template" value={selectedTemplate?.id || ''} onChange={event => handleSelectTemplateInModal(event.target.value)} className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-xs font-medium">
-                                        {templates.map(template => <option key={template.id} value={template.id}>
-                                            {template.name} ({template.language}) · {templateMediaTypes[templateMediaFormat(template)] ? `${templateMediaFormat(template).toLowerCase()} attachment` : 'Text only'}{templateHasVariables(template) ? ' · Dynamic values' : ''}
-                                        </option>)}
+                                    <select
+                                        id="broadcast-template"
+                                        value={selectedTemplate?.id || ''}
+                                        onChange={event => handleSelectTemplateInModal(event.target.value)}
+                                        className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-xs font-medium"
+                                    >
+                                        {templates.map(template => (
+                                            <option key={template.id} value={template.id}>
+                                                {template.name} ({template.language}) · {templateMediaTypes[templateMediaFormat(template)] ? `${templateMediaFormat(template).toLowerCase()} attachment` : 'Text only'}{templateHasVariables(template) ? ' · Dynamic values' : ''}
+                                            </option>
+                                        ))}
                                     </select>
+                                </div>
+                                <div className="min-w-0 space-y-1">
+                                    <Label htmlFor="broadcast-campaign-name" className="text-xs font-semibold">Campaign Name</Label>
+                                    <Input
+                                        id="broadcast-campaign-name"
+                                        value={campaignName}
+                                        onChange={event => setCampaignName(event.target.value)}
+                                        placeholder="e.g. Festival Offer"
+                                        className="text-xs"
+                                        required
+                                    />
                                 </div>
                             </div>
 
@@ -1162,6 +1467,171 @@ export default function CampaignsList({
                             </div>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Cancel Campaign Confirmation Modal Dialog */}
+            <Dialog open={!!cancelCampaignTarget} onOpenChange={(open) => !open && setCancelCampaignTarget(null)}>
+                <DialogContent className="max-w-md p-5 gap-4">
+                    <DialogHeader className="pb-1">
+                        <div className="flex items-center gap-2.5">
+                            <div className="size-8 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0 border border-amber-500/20">
+                                <XCircle className="size-4" />
+                            </div>
+                            <div>
+                                <DialogTitle className="text-base font-bold text-foreground">
+                                    Cancel Broadcast Campaign
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-muted-foreground">
+                                    Stop campaign dispatch & refund unsent messages.
+                                </DialogDescription>
+                            </div>
+                        </div>
+                    </DialogHeader>
+
+                    {cancelCampaignTarget && (
+                        <div className="space-y-3">
+                            <div className="rounded-lg bg-muted/60 border border-border/80 p-3 text-xs space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground font-medium">Campaign:</span>
+                                    <span className="font-semibold text-foreground truncate max-w-[220px]">
+                                        {cancelCampaignTarget.name}
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground font-medium">Recipients & Status:</span>
+                                    <span className="font-medium text-foreground capitalize">
+                                        {cancelCampaignTarget.recipientsCount} contacts · {cancelCampaignTarget.status}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="rounded-md bg-emerald-500/10 border border-emerald-500/20 p-2.5 text-xs text-emerald-700 dark:text-emerald-400 flex items-start gap-2">
+                                <ShieldCheck className="size-4 shrink-0 mt-0.5 text-emerald-600" />
+                                <span>Any unsent queued messages will be cancelled immediately and refunded to your wallet balance.</span>
+                            </div>
+
+                            {cancelError && (
+                                <div className="rounded-md bg-rose-50 border border-rose-200 p-2 text-xs text-rose-700 font-medium">
+                                    {cancelError}
+                                </div>
+                            )}
+
+                            <DialogFooter className="gap-2 pt-2 border-t border-border/70 mt-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setCancelCampaignTarget(null)}
+                                    disabled={isCancellingCampaign}
+                                >
+                                    Keep Campaign
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    onClick={confirmCancelCampaign}
+                                    disabled={isCancellingCampaign}
+                                    className="gap-1.5"
+                                >
+                                    <XCircle className="size-3.5" />
+                                    <span>{isCancellingCampaign ? 'Cancelling...' : 'Yes, Cancel & Refund'}</span>
+                                </Button>
+                            </DialogFooter>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Campaign Confirmation Modal Dialog */}
+            <Dialog open={!!deleteCampaignTarget} onOpenChange={(open) => !open && setDeleteCampaignTarget(null)}>
+                <DialogContent className="max-w-md p-5 gap-4">
+                    <DialogHeader className="pb-1">
+                        <div className="flex items-center gap-2.5">
+                            <div className="size-8 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0 border border-rose-500/20">
+                                <Trash2 className="size-4" />
+                            </div>
+                            <div>
+                                <DialogTitle className="text-base font-bold text-foreground">
+                                    Delete Broadcast Campaign
+                                </DialogTitle>
+                                <DialogDescription className="text-xs text-muted-foreground">
+                                    Confirm permanent removal of this campaign.
+                                </DialogDescription>
+                            </div>
+                        </div>
+                    </DialogHeader>
+
+                    {deleteCampaignTarget && (
+                        <div className="space-y-3">
+                            <div className="rounded-lg bg-muted/60 border border-border/80 p-3 text-xs space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground font-medium">Campaign:</span>
+                                    <span className="font-semibold text-foreground truncate max-w-[220px]">
+                                        {deleteCampaignTarget.name}
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground font-medium">Template:</span>
+                                    <span className="font-mono text-foreground">
+                                        {deleteCampaignTarget.templateName} ({deleteCampaignTarget.templateLanguage})
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground font-medium">Recipients & Status:</span>
+                                    <span className="font-medium text-foreground capitalize">
+                                        {deleteCampaignTarget.recipientsCount} contacts · {deleteCampaignTarget.status}
+                                    </span>
+                                </div>
+                                {deleteCampaignTarget.costFormatted && (
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-muted-foreground font-medium">Cost:</span>
+                                        <span className="font-semibold text-foreground">
+                                            {deleteCampaignTarget.costFormatted}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {['queued', 'scheduled', 'processing', 'paused'].includes(deleteCampaignTarget.status) && (
+                                <div className="rounded-md bg-emerald-500/10 border border-emerald-500/20 p-2.5 text-xs text-emerald-700 dark:text-emerald-400 flex items-start gap-2">
+                                    <ShieldCheck className="size-4 shrink-0 mt-0.5 text-emerald-600" />
+                                    <span>Any unsent queued messages will be automatically refunded back to your workspace wallet balance.</span>
+                                </div>
+                            )}
+
+                            <p className="text-xs text-destructive flex items-center gap-1.5 font-medium">
+                                <AlertCircle className="size-3.5 shrink-0" />
+                                <span>This action is permanent and cannot be undone.</span>
+                            </p>
+
+                            {deleteError && (
+                                <div className="rounded-md bg-rose-50 border border-rose-200 p-2 text-xs text-rose-700 font-medium">
+                                    {deleteError}
+                                </div>
+                            )}
+
+                            <DialogFooter className="gap-2 pt-2 border-t border-border/70 mt-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setDeleteCampaignTarget(null)}
+                                    disabled={isDeletingCampaign}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    onClick={confirmDeleteCampaign}
+                                    disabled={isDeletingCampaign}
+                                    className="gap-1.5"
+                                >
+                                    <Trash2 className="size-3.5" />
+                                    <span>{isDeletingCampaign ? 'Deleting...' : 'Yes, Delete Campaign'}</span>
+                                </Button>
+                            </DialogFooter>
+                        </div>
+                    )}
                 </DialogContent>
             </Dialog>
         </>
