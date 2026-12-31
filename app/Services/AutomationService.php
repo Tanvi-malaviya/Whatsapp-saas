@@ -37,6 +37,7 @@ class AutomationService
             });
             if ($option) {
                 $flow->increment('execution_count');
+                app(LeadInterestDetector::class)->evaluate($conversation, $text, (string) ($option['label'] ?? ''));
                 $new = ['flow_id' => $flow->id];
                 if (($option['action_type'] ?? '') === 'human_handoff') {
                     $new['handoff'] = true; $conversation->status = 'pending';

@@ -53,7 +53,7 @@ class InboxController extends Controller
         }
     }
 
-    protected function getRealThreads($org, int $limit = 25): array
+    protected function getRealThreads($org, int $limit = 25, string $search = ''): array
     {
         $this->drainPendingWebhooks($org);
 
@@ -63,6 +63,7 @@ class InboxController extends Controller
         $activePhoneIds = $channels->pluck('phone_number_id')->filter()->values()->all();
 
         $limit = max(10, min(500, $limit));
+        $search = trim($search);
 
         $baseQuery = Conversation::where('organization_id', $org->id)
             ->when(
@@ -81,21 +82,40 @@ class InboxController extends Controller
         $openThreadsCount = (clone $baseQuery)->where('status', '!=', 'resolved')->count();
         $resolvedThreadsCount = (clone $baseQuery)->where('status', 'resolved')->count();
 
-        $conversations = (clone $baseQuery)
+        $filteredQuery = (clone $baseQuery)->when($search !== '', function ($q) use ($search) {
+            $q->where(function ($sub) use ($search) {
+                $sub->where('contact_name', 'like', "%{$search}%")
+                    ->orWhere('contact_phone', 'like', "%{$search}%")
+                    ->orWhereHas('messages', fn ($mq) => $mq->where('content', 'like', "%{$search}%"));
+            });
+        });
+
+        $matchingTotal = $search !== '' ? (clone $filteredQuery)->count() : $totalThreads;
+
+        $conversations = $filteredQuery
             ->orderByRaw("CASE WHEN unread_count > 0 THEN 2 WHEN (SELECT direction FROM messages WHERE messages.conversation_id = conversations.id ORDER BY created_at DESC, id DESC LIMIT 1) = 'inbound' THEN 1 ELSE 0 END DESC")
             ->orderByDesc('last_message_at')
             ->take($limit)
             ->with(['messages' => fn ($q) => $q->orderBy('created_at', 'asc')])
             ->get();
 
-        $threads = $conversations->map(function ($c) use ($channels) {
+        $crmNames = \App\Modules\Crm\Models\Contact::where('organization_id', $org->id)
+            ->whereIn('contact_phone', $conversations->pluck('contact_phone')->filter()->unique()->values()->all())
+            ->pluck('contact_name', 'contact_phone')
+            ->toArray();
+
+        $threads = $conversations->map(function ($c) use ($channels, $crmNames) {
             $lastMsg = $c->messages->last();
             $windowMinutes = $c->window_expires_at ? max(0, (int) now()->diffInMinutes($c->window_expires_at, false)) : 0;
             $channelObj = $channels->firstWhere('phone_number_id', $c->channel_phone_number_id) ?? $channels->first();
+            $crmName = $crmNames[$c->contact_phone] ?? null;
+            $displayName = (! empty($c->contact_name) && $c->contact_name !== 'Valued Customer' && $c->contact_name !== $c->contact_phone)
+                ? $c->contact_name
+                : ((! empty($crmName) && $crmName !== 'Valued Customer' && $crmName !== $c->contact_phone) ? $crmName : ($c->contact_name ?: $c->contact_phone));
 
             return [
                 'id' => (string) $c->id,
-                'contactName' => $c->contact_name ?: $c->contact_phone,
+                'contactName' => $displayName,
                 'phone' => $c->contact_phone,
                 'channel' => $channelObj ? $channelObj->name : 'WhatsApp',
                 'lastMessage' => $lastMsg ? $lastMsg->content : 'No messages',
@@ -126,8 +146,8 @@ class InboxController extends Controller
             'threads' => $threads,
             'pagination' => [
                 'loaded' => count($threads),
-                'total' => $totalThreads,
-                'hasMore' => count($threads) < $totalThreads,
+                'total' => $matchingTotal,
+                'hasMore' => count($threads) < $matchingTotal,
                 'perPage' => 25,
                 'counts' => [
                     'all' => $totalThreads,
@@ -143,7 +163,8 @@ class InboxController extends Controller
     {
         $org = $this->resolveOrg($request);
         $limit = max(25, min(200, (int) $request->query('limit', 25)));
-        $result = $this->getRealThreads($org, $limit);
+        $search = trim((string) $request->query('search', ''));
+        $result = $this->getRealThreads($org, $limit, $search);
         $channels = WhatsAppChannel::where('organization_id', $org->id)->get();
         $channel = $channels->where('is_default', true)->first() ?? $channels->first();
         $metaTemplates = $channel ? app(CampaignController::class)->getMetaTemplates($channel) : [];
@@ -161,7 +182,8 @@ class InboxController extends Controller
     {
         $org = $this->resolveOrg($request);
         $limit = max(25, min(500, (int) $request->query('limit', 25)));
-        $result = $this->getRealThreads($org, $limit);
+        $search = trim((string) $request->query('search', ''));
+        $result = $this->getRealThreads($org, $limit, $search);
 
         return response()->json([
             'success' => true,
@@ -443,6 +465,7 @@ class InboxController extends Controller
         $leads = $conversations->map(function ($c) {
             $lastMsg = $c->messages->first();
             $daysInStage = $c->updated_at ? max(1, (int) $c->updated_at->diffInDays(now())) : 1;
+            $interestMeta = $c->bot_state['interest'] ?? null;
 
             return [
                 'id' => (string) $c->id,
@@ -450,7 +473,10 @@ class InboxController extends Controller
                 'phone' => $c->contact_phone,
                 'dealValue' => 0,
                 'interest' => $c->label ?: 'WhatsApp Prospect',
-                'stage' => in_array($c->pipeline_stage, ['New', 'Qualified', 'Proposal', 'Won', 'Lost']) ? $c->pipeline_stage : 'New',
+                'interestTopic' => $interestMeta['topic'] ?? null,
+                'interestTrigger' => $interestMeta['trigger_text'] ?? null,
+                'interestDetectedAt' => $interestMeta['detected_at'] ?? null,
+                'stage' => in_array($c->pipeline_stage, ['New', 'Interested', 'Qualified', 'Proposal', 'Won', 'Lost']) ? $c->pipeline_stage : 'New',
                 'daysInStage' => $daysInStage,
                 'lastActive' => $c->last_message_at ? $c->last_message_at->timezone('Asia/Kolkata')->diffForHumans() : 'Just now',
                 'lastMessage' => $lastMsg ? $lastMsg->content : '',

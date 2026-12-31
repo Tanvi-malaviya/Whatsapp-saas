@@ -62,6 +62,7 @@ function sendError(data: any, status: number) {
 
 const STAGE_CONFIG: Record<string, { label: string; badge: string; icon: string; desc: string }> = {
     New: { label: 'New Lead', badge: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30', icon: '🎯', desc: 'Fresh inquiry / new contact' },
+    Interested: { label: 'Interested', badge: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/30', icon: '🔥', desc: 'Showed service or pricing interest' },
     Qualified: { label: 'Qualified', badge: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/30', icon: '⚡', desc: 'High interest, verified requirement' },
     Proposal: { label: 'Proposal Sent', badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30', icon: '📑', desc: 'Pricing or quotation shared' },
     Won: { label: 'Deal Won', badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30', icon: '🏆', desc: 'Payment made / deal closed' },
@@ -111,7 +112,7 @@ type ChatThread = {
     time: string;
     unread: number;
     windowRemaining: string;
-    stage: 'New' | 'Qualified' | 'Proposal' | 'Won' | 'Lost';
+    stage: 'New' | 'Interested' | 'Qualified' | 'Proposal' | 'Won' | 'Lost';
     label: 'Prospect' | 'Applicant' | 'Enrolled';
     status: 'open' | 'bot_handled' | 'resolved';
 };
@@ -264,7 +265,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
     const [showEditContactDialog, setShowEditContactDialog] = useState(false);
     const [editContactName, setEditContactName] = useState('');
     const [editContactStatus, setEditContactStatus] = useState<'open' | 'resolved'>('open');
-    const [editContactStage, setEditContactStage] = useState<'New' | 'Qualified' | 'Proposal' | 'Won' | 'Lost'>('New');
+    const [editContactStage, setEditContactStage] = useState<'New' | 'Interested' | 'Qualified' | 'Proposal' | 'Won' | 'Lost'>('New');
     const [editContactLabel, setEditContactLabel] = useState<'Prospect' | 'Applicant' | 'Enrolled'>('Prospect');
     const [isSavingContact, setIsSavingContact] = useState(false);
     const [saveNotice, setSaveNotice] = useState<string | null>(null);
@@ -375,9 +376,11 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
 
     // Live background polling every 4 seconds to sync incoming WhatsApp messages
     useEffect(() => {
-        const interval = setInterval(async () => {
+        const syncThreads = async () => {
             try {
-                const res = await fetch(`/inbox/sync?limit=${loadedLimit}`, {
+                const params = new URLSearchParams({ limit: String(loadedLimit) });
+                if (searchQuery.trim() !== '') params.set('search', searchQuery.trim());
+                const res = await fetch(`/inbox/sync?${params.toString()}`, {
                     headers: { 'Accept': 'application/json' }
                 });
                 const data = await res.json();
@@ -410,17 +413,25 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
             } catch (e) {
                 // Ignore silent sync errors
             }
-        }, 4000);
+        };
 
-        return () => clearInterval(interval);
-    }, [loadedLimit]);
+        const debounce = setTimeout(() => { void syncThreads(); }, searchQuery.trim() !== '' ? 250 : 0);
+        const interval = setInterval(() => { void syncThreads(); }, 4000);
+
+        return () => {
+            clearTimeout(debounce);
+            clearInterval(interval);
+        };
+    }, [loadedLimit, searchQuery]);
 
     const loadMoreThreads = async () => {
         if (loadingMoreThreads || !hasMoreThreads) return;
         const nextLimit = loadedLimit + 25;
         setLoadingMoreThreads(true);
         try {
-            const res = await fetch(`/inbox/sync?limit=${nextLimit}`, {
+            const params = new URLSearchParams({ limit: String(nextLimit) });
+            if (searchQuery.trim() !== '') params.set('search', searchQuery.trim());
+            const res = await fetch(`/inbox/sync?${params.toString()}`, {
                 headers: { 'Accept': 'application/json' },
             });
             const data = await res.json();
@@ -1364,7 +1375,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                     </div>
                                 );
                             }))}
-                        {hasMoreThreads && (
+                        {hasMoreThreads && filteredThreads.length > 0 && (
                             <div className="p-3 text-center">
                                 <Button
                                     type="button"
@@ -2650,7 +2661,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                         Pipeline Stage (CRM Deal Funnel)
                                     </label>
                                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                                        {(['New', 'Qualified', 'Proposal', 'Won', 'Lost'] as const).map((stage) => {
+                                        {(['New', 'Interested', 'Qualified', 'Proposal', 'Won', 'Lost'] as const).map((stage) => {
                                             const cfg = STAGE_CONFIG[stage];
                                             const isSelected = editContactStage === stage;
                                             return (

@@ -25,7 +25,10 @@ type LeadCard = {
     phone: string;
     dealValue: number;
     interest: string;
-    stage: 'New' | 'Qualified' | 'Proposal' | 'Won' | 'Lost';
+    interestTopic?: string | null;
+    interestTrigger?: string | null;
+    interestDetectedAt?: string | null;
+    stage: 'New' | 'Interested' | 'Qualified' | 'Proposal' | 'Won' | 'Lost';
     daysInStage: number;
     lastActive: string;
     lastMessage?: string;
@@ -34,6 +37,7 @@ type LeadCard = {
 
 const STAGES: { id: LeadCard['stage']; label: string; color: string }[] = [
     { id: 'New', label: '🎯 New Lead', color: 'border-sky-500/40 bg-sky-500/5' },
+    { id: 'Interested', label: '🔥 Interested', color: 'border-orange-500/40 bg-orange-500/5' },
     { id: 'Qualified', label: '⚡ Qualified', color: 'border-indigo-500/40 bg-indigo-500/5' },
     { id: 'Proposal', label: '📑 Proposal Sent', color: 'border-amber-500/40 bg-amber-500/5' },
     { id: 'Won', label: '🏆 Deal Won', color: 'border-emerald-500/40 bg-emerald-500/5' },
@@ -170,13 +174,29 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
                             <div
                                 key={col.id}
                                 onDragOver={(e) => e.preventDefault()}
-                                onDrop={(e) => {
+                                onDrop={async (e) => {
                                     e.preventDefault();
                                     const leadId = e.dataTransfer.getData('text/plain');
                                     if (!leadId) return;
                                     setLeads((prev) =>
                                         prev.map((l) => (l.id === leadId ? { ...l, stage: col.id, daysInStage: 0 } : l))
                                     );
+                                    try {
+                                        await fetch('/chat/stages/update-stage', {
+                                            method: 'POST',
+                                            headers: {
+                                                'Content-Type': 'application/json',
+                                                'X-CSRF-TOKEN':
+                                                    (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '',
+                                            },
+                                            body: JSON.stringify({
+                                                conversation_id: leadId,
+                                                stage: col.id,
+                                            }),
+                                        });
+                                    } catch (err) {
+                                        console.error('Error updating stage:', err);
+                                    }
                                 }}
                                 className="w-72 shrink-0 rounded-xl border border-border bg-card shadow-2xs flex flex-col max-h-[calc(100vh-210px)]"
                             >
@@ -185,9 +205,11 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2 min-w-0">
                                             <span className={`size-2 rounded-full shrink-0 ${
-                                                col.id === 'new' ? 'bg-blue-500' :
-                                                col.id === 'qualified' ? 'bg-purple-500' :
-                                                col.id === 'proposal' ? 'bg-amber-500' :
+                                                col.id === 'New' ? 'bg-sky-500' :
+                                                col.id === 'Interested' ? 'bg-orange-500' :
+                                                col.id === 'Qualified' ? 'bg-indigo-500' :
+                                                col.id === 'Proposal' ? 'bg-amber-500' :
+                                                col.id === 'Lost' ? 'bg-rose-500' :
                                                 'bg-emerald-500'
                                             }`} />
                                             <h3 className="font-bold text-xs text-foreground truncate">
@@ -224,6 +246,24 @@ export default function ChatStages({ initialLeads = [] }: ChatStagesProps) {
                                                     {lead.interest || 'Prospect'}
                                                 </span>
                                             </div>
+
+                                            {lead.interestTopic && (
+                                                <div className="rounded-lg border border-orange-500/25 bg-orange-500/10 p-2 space-y-1">
+                                                    <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-orange-700 dark:text-orange-400">
+                                                        <span>Interested in: {lead.interestTopic}</span>
+                                                    </div>
+                                                    {lead.interestTrigger && (
+                                                        <p className="text-[11px] text-foreground/90 italic line-clamp-2">
+                                                            &ldquo;{lead.interestTrigger}&rdquo;
+                                                        </p>
+                                                    )}
+                                                    {lead.interestDetectedAt && (
+                                                        <span className="block text-[9px] text-muted-foreground">
+                                                            Detected {lead.interestDetectedAt}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
 
                                             {lead.lastMessage && (
                                                 <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">

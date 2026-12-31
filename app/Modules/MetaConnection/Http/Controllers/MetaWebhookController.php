@@ -137,7 +137,7 @@ class MetaWebhookController extends Controller
         $wamid = $incoming['id'] ?? null;
         if (! $wamid || empty($incoming['from'])) { return; }
         $phone = (new PhoneNumber($incoming['from']))->getE164();
-        $profile = collect($value['contacts'] ?? [])->firstWhere('wa_id', $incoming['from']);
+        $profile = collect($value['contacts'] ?? [])->firstWhere('wa_id', $incoming['from']) ?? ($value['contacts'][0] ?? null);
         $type = $incoming['type'] ?? 'text';
         $text = $incoming['text']['body'] ?? $incoming['button']['text'] ?? $incoming['interactive']['button_reply']['id'] ?? $incoming['interactive']['list_reply']['id'] ?? null;
         $text ??= $incoming[$type]['caption'] ?? match ($type) {
@@ -150,14 +150,47 @@ class MetaWebhookController extends Controller
             // Serializes duplicate provider deliveries before any bot or order side effects.
             Organization::whereKey($org->id)->lockForUpdate()->firstOrFail();
             if (Message::where('wamid', $wamid)->exists()) { return null; }
+            $profileName = trim((string) ($profile['profile']['name'] ?? ''));
+            $crmContact = \App\Modules\Crm\Models\Contact::withoutGlobalScopes()
+                ->where('organization_id', $org->id)
+                ->where('contact_phone', $phone)
+                ->first();
+            $resolvedName = $profileName !== ''
+                ? $profileName
+                : (($crmContact && ! empty($crmContact->contact_name) && $crmContact->contact_name !== 'Valued Customer' && $crmContact->contact_name !== $phone)
+                    ? $crmContact->contact_name
+                    : $phone);
+
+            if ($profileName !== '') {
+                if (! $crmContact) {
+                    $crmContact = \App\Modules\Crm\Models\Contact::create([
+                        'organization_id' => $org->id,
+                        'contact_phone' => $phone,
+                        'contact_name' => $profileName,
+                        'is_opted_in' => true,
+                        'lead_source' => 'WhatsApp',
+                    ]);
+                } elseif (empty($crmContact->contact_name) || $crmContact->contact_name === 'Valued Customer' || $crmContact->contact_name === $phone) {
+                    $crmContact->update(['contact_name' => $profileName]);
+                }
+            }
+
             $conversation = Conversation::firstOrCreate([
                 'organization_id' => $org->id, 'channel_phone_number_id' => $channel->phone_number_id, 'contact_phone' => $phone,
-            ], ['channel_id' => $channel->id, 'contact_name' => $profile['profile']['name'] ?? $phone, 'status' => 'open', 'is_opted_in' => true]);
+            ], ['channel_id' => $channel->id, 'contact_id' => $crmContact?->id, 'contact_name' => $resolvedName, 'status' => 'open', 'is_opted_in' => true]);
             $first = ! $conversation->messages()->where('direction', 'inbound')->exists();
             $sentAt = isset($incoming['timestamp']) ? \Carbon\CarbonImmutable::createFromTimestamp((int) $incoming['timestamp'], config('app.timezone', 'Asia/Kolkata')) : now();
             $window = $sentAt->addHours(24);
+            $shouldUpdateName = $resolvedName !== $phone && (
+                empty($conversation->contact_name) ||
+                $conversation->contact_name === 'Valued Customer' ||
+                $conversation->contact_name === $conversation->contact_phone
+            );
             $conversation->update([
-                'channel_id' => $channel->id, 'last_message_at' => max($sentAt, $conversation->last_message_at ?? $sentAt),
+                'channel_id' => $channel->id,
+                ...($crmContact && ! $conversation->contact_id ? ['contact_id' => $crmContact->id] : []),
+                ...($shouldUpdateName ? ['contact_name' => $resolvedName] : []),
+                'last_message_at' => max($sentAt, $conversation->last_message_at ?? $sentAt),
                 'window_expires_at' => max($window, $conversation->window_expires_at ?? $window),
                 'is_opted_in' => in_array(strtoupper(trim($text)), ['STOP', 'UNSUBSCRIBE', 'OPTOUT', 'CANCEL', 'STOPALL']) ? false : (in_array(strtoupper(trim($text)), ['START', 'UNSTOP', 'YES']) ? true : (bool) ($conversation->is_opted_in ?? true)),
                 'unread_count' => $conversation->unread_count + 1,
@@ -176,6 +209,9 @@ class MetaWebhookController extends Controller
         });
         if (! $result) { return; }
         [$conversation, $message, $first] = $result;
+        if ($type !== 'order') {
+            app(\App\Services\LeadInterestDetector::class)->evaluate($conversation, (string) $text);
+        }
         if (isset($incoming[$type]['id']) && in_array($type, ['image', 'audio', 'video', 'document', 'sticker'])) {
             $media = Http::withToken($channel->access_token)->timeout(20)->get(MetaApi::base().'/'.$incoming[$type]['id'])->throw()->json();
             $url = $media['url'] ?? '';
