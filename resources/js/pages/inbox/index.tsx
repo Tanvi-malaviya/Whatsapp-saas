@@ -385,7 +385,20 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                 });
                 const data = await res.json();
                 if (data.success && Array.isArray(data.threads)) {
-                    setThreads(data.threads || []);
+                    const incoming: ChatThread[] = data.threads || [];
+                    if (searchQuery.trim() !== '') {
+                        setThreads(incoming);
+                    } else {
+                        // Preserve current list order during live sync so reading a chat does not jump it around until refresh
+                        setThreads((prev) => {
+                            if (prev.length === 0) return incoming;
+                            const byId = new Map(incoming.map((t) => [String(t.id), t]));
+                            const prevIds = new Set(prev.map((t) => String(t.id)));
+                            const updated = prev.map((t) => byId.get(String(t.id)) ?? t);
+                            const brandNew = incoming.filter((t) => !prevIds.has(String(t.id)));
+                            return [...brandNew, ...updated];
+                        });
+                    }
                     if (data.pagination) {
                         setHasMoreThreads(Boolean(data.pagination.hasMore));
                         setTotalThreadsCount(Number(data.pagination.total ?? data.threads.length));
@@ -1131,7 +1144,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
         if (selectedChannelFilter !== 'All channels' && t.channel !== selectedChannelFilter) {
             return false;
         }
-        if (selectedStatusFilter === 'unread' && !(t.unread > 0 || t.lastMessageDirection === 'inbound')) {
+        if (selectedStatusFilter === 'unread' && !(t.unread > 0)) {
             return false;
         }
         if (selectedStatusFilter === 'open' && t.status === 'resolved') {
@@ -1218,7 +1231,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                         : 'text-muted-foreground hover:text-foreground'
                                     }`}
                             >
-                                Unread ({threadCounts?.unread ?? threads.filter((t) => t.unread > 0 || t.lastMessageDirection === 'inbound').length})
+                                Unread ({threadCounts?.unread ?? threads.filter((t) => t.unread > 0).length})
                             </button>
                             <button
                                 type="button"
@@ -1311,15 +1324,11 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                                     <span className="text-xs font-bold text-foreground truncate">
                                                         {thread.contactName}
                                                     </span>
-                                                    {thread.unread > 0 ? (
+                                                    {thread.unread > 0 && (
                                                         <span className="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-[#47b672] text-white text-[10px] font-bold shrink-0">
                                                             {thread.unread}
                                                         </span>
-                                                    ) : thread.lastMessageDirection === 'inbound' && !isResolved ? (
-                                                        <span className="rounded bg-amber-500/15 px-1.5 py-0.2 text-[9px] font-semibold text-amber-700 dark:text-amber-400 shrink-0 border border-amber-500/30">
-                                                            New Reply
-                                                        </span>
-                                                    ) : null}
+                                                    )}
                                                     {isResolved && (
                                                         <span className="rounded bg-muted px-1.5 py-0.2 text-[9px] font-semibold text-muted-foreground shrink-0 border border-border/70">
                                                             Resolved
