@@ -73,6 +73,10 @@ export default function AIAgent({
     const [systemPrompt, setSystemPrompt] = useState<string>(settings.system_prompt ?? 'Help our customers using the uploaded business documents. Offer human support if information is missing.');
     const [temperature, setTemperature] = useState<string>(String(settings.temperature ?? '0.4'));
     const [docs, setDocs] = useState<KnowledgeDoc[]>(initialDocs);
+    const [keyVerified, setKeyVerified] = useState<boolean | null>(
+        typeof settings.key_verified === 'boolean' ? settings.key_verified : null
+    );
+    const [keyStatus, setKeyStatus] = useState<string | null>(settings.key_status ?? null);
     const [isSaving, setIsSaving] = useState(false);
     // Chat Sandbox State (Start clean without fake chat history)
     const [chatHistory, setChatHistory] = useState<{ sender: 'user' | 'ai'; text: string }[]>([]);
@@ -92,6 +96,8 @@ export default function AIAgent({
         setPrimaryLanguage(settings.language ?? 'multilingual');
         setSystemPrompt(settings.system_prompt ?? 'Help our customers using the uploaded business documents. Offer human support if information is missing.');
         setTemperature(String(settings.temperature ?? '0.4'));
+        setKeyVerified(typeof settings.key_verified === 'boolean' ? settings.key_verified : null);
+        setKeyStatus(settings.key_status ?? null);
         setDocs(initialDocs);
         setChatHistory([]);
     }, [selectedChannelId, settings, hasSavedData, initialDocs]);
@@ -104,7 +110,7 @@ export default function AIAgent({
     const handleSave = async () => {
         setIsSaving(true);
         try {
-            await api('/ai-agent', 'POST', {
+            const res = await api('/ai-agent', 'POST', {
                 channel_id: selectedChannelId || undefined,
                 enabled: agentEnabled,
                 provider,
@@ -114,7 +120,9 @@ export default function AIAgent({
                 system_prompt: systemPrompt,
                 temperature: Number(temperature),
             });
-            showToast('AI settings saved successfully.');
+            setKeyVerified(typeof res?.verified === 'boolean' ? res.verified : null);
+            setKeyStatus(res?.message ?? null);
+            showToast(res?.verified ? `Saved! ${res.message}` : `Saved, but check key: ${res?.message || 'Verification failed'}`);
             setHasSaved(true);
         } catch (error) {
             showToast((error as Error).message);
@@ -228,6 +236,18 @@ export default function AIAgent({
                         }`}>
                             {agentEnabled ? 'Agent active' : 'Agent paused'}
                         </span>
+                        {keyVerified !== null && (
+                            <span
+                                title={keyStatus || undefined}
+                                className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium ${
+                                    keyVerified
+                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                        : 'bg-destructive/15 text-destructive'
+                                }`}
+                            >
+                                {keyVerified ? 'API Key Verified' : 'API Key Invalid'}
+                            </span>
+                        )}
                         {hasSaved && (
                             <Button
                                 size="sm"

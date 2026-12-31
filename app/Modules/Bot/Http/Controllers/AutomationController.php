@@ -122,7 +122,7 @@ class AutomationController extends Controller
     {
         return KnowledgeDocument::where('organization_id', TenantContext::id())->latest()->get()->map(fn ($d) => ['id' => $d->id, 'name' => $d->name, 'size' => round($d->size / 1024).' KB', 'status' => 'Indexed']);
     }
-    public function saveAgent(Request $request)
+    public function saveAgent(Request $request, AiAgentService $ai)
     {
         $data = $request->validate([
             'channel_id' => 'nullable|string|max:100',
@@ -137,6 +137,10 @@ class AutomationController extends Controller
 
         $channelId = (string) ($data['channel_id'] ?? '');
         unset($data['channel_id']);
+
+        $verification = $ai->verifyKey($data['provider'] ?? 'openai', $data['api_key'] ?? null, $data['model']);
+        $data['key_verified'] = $verification['verified'];
+        $data['key_status'] = $verification['message'];
 
         $org = $this->resolveOrg($request);
         $meta = $org->metadata ?? [];
@@ -154,7 +158,12 @@ class AutomationController extends Controller
             $meta['ai_agent'] = $data;
         }
         $org->update(['metadata' => $meta]);
-        return response()->json(['success' => true]);
+
+        return response()->json([
+            'success' => true,
+            'verified' => $verification['verified'],
+            'message' => $verification['message'],
+        ]);
     }
     public function upload(Request $request, AiAgentService $ai)
     {

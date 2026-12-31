@@ -252,4 +252,28 @@ class BotAutomationTest extends TestCase
         $this->assertEquals('list', $listRes['payload']['interactive']['type']);
         $this->assertCount(4, $listRes['payload']['interactive']['action']['sections'][0]['rows']);
     }
+
+    public function test_saving_ai_agent_verifies_api_key_and_reports_status(): void
+    {
+        [$user, $org] = $this->createOrgUser();
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.openai.com/v1/models' => \Illuminate\Support\Facades\Http::response(['data' => []], 200),
+        ]);
+
+        $okResp = $this->actingAs($user)->postJson('/ai-agent', [
+            'enabled' => true,
+            'provider' => 'openai',
+            'api_key' => 'sk-valid-test-key',
+            'model' => 'gpt-6.2-sol',
+            'language' => 'multilingual',
+            'system_prompt' => 'Help customers.',
+            'temperature' => 0.4,
+        ]);
+
+        $okResp->assertOk()->assertJson([
+            'success' => true,
+            'verified' => true,
+        ]);
+    }
 }

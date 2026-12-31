@@ -16,6 +16,60 @@ class AiAgentService
         return PlatformSetting::read('openai_api_key', config('release.ai.api_key'));
     }
 
+    /**
+     * @return array{verified: bool, message: string}
+     */
+    public function verifyKey(string $provider, ?string $apiKey, ?string $model = null): array
+    {
+        $token = $apiKey ?: ($provider === 'openai' ? $this->defaultKey() : null);
+        $providerLabel = match ($provider) {
+            'anthropic' => 'Anthropic Claude',
+            'gemini' => 'Google Gemini',
+            'groq' => 'Groq',
+            default => 'OpenAI',
+        };
+
+        if (! $token) {
+            return [
+                'verified' => false,
+                'message' => "No {$providerLabel} API key provided.",
+            ];
+        }
+
+        try {
+            if ($provider === 'anthropic') {
+                $resp = Http::withHeaders([
+                    'x-api-key' => $token,
+                    'anthropic-version' => '2023-06-01',
+                    'content-type' => 'application/json',
+                ])->timeout(12)->post('https://api.anthropic.com/v1/messages', [
+                    'model' => $this->normalizeModel('anthropic', $model),
+                    'max_tokens' => 1,
+                    'messages' => [['role' => 'user', 'content' => 'hi']],
+                ]);
+            } elseif ($provider === 'gemini') {
+                $resp = Http::timeout(12)->get(
+                    'https://generativelanguage.googleapis.com/v1beta/models?key=' . urlencode($token)
+                );
+            } elseif ($provider === 'groq') {
+                $resp = Http::withToken($token)->timeout(12)->get('https://api.groq.com/openai/v1/models');
+            } else {
+                $resp = Http::withToken($token)->timeout(12)->get('https://api.openai.com/v1/models');
+            }
+
+            if (! $resp->successful()) {
+                $err = $resp->json('error.message') ?? "{$providerLabel} rejected the API key (HTTP {$resp->status()}).";
+                return ['verified' => false, 'message' => "{$providerLabel} Error: {$err}"];
+            }
+
+            return ['verified' => true, 'message' => "{$providerLabel} API key verified and working."];
+        } catch (ConnectionException $e) {
+            return ['verified' => false, 'message' => "Could not reach {$providerLabel} to verify key."];
+        } catch (\Throwable $e) {
+            return ['verified' => false, 'message' => $e->getMessage()];
+        }
+    }
+
     public function normalizeModel(string $provider, ?string $model): string
     {
         $m = trim((string) $model);

@@ -1490,18 +1490,16 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                 {(messages[selectedThread.id] || []).map((msg) => (
                                     <div
                                         key={msg.id}
-                                        className={`flex flex-col max-w-[92%] sm:max-w-[85%] md:max-w-[70%] min-w-0 ${msg.sender === 'agent'
-                                                ? 'ml-auto items-end'
-                                                : msg.sender === 'bot'
-                                                    ? 'mr-auto items-start'
-                                                    : 'mr-auto items-start'
+                                        className={`flex flex-col max-w-[92%] sm:max-w-[85%] md:max-w-[70%] min-w-0 ${msg.sender === 'contact'
+                                                ? 'mr-auto items-start'
+                                                : 'ml-auto items-end'
                                             }`}
                                     >
                                         <div
                                             className={`rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs shadow-xs leading-relaxed max-w-full min-w-0 break-words [overflow-wrap:anywhere] [word-break:break-word] ${msg.sender === 'agent'
                                                     ? 'bg-[#063b29] text-white dark:bg-[#005c4b] dark:text-[#e9edef] rounded-tr-xs'
                                                     : msg.sender === 'bot'
-                                                        ? 'bg-card text-foreground border border-purple-500/30 rounded-tl-xs'
+                                                        ? 'bg-purple-500/10 text-foreground border border-purple-500/30 rounded-tr-xs'
                                                         : 'bg-card text-foreground border border-border rounded-tl-xs'
                                                 }`}
                                         >
