@@ -85,6 +85,7 @@ const CANNED_RESPONSES = [
 type ChatMessage = {
     id: string;
     sender: 'contact' | 'agent' | 'bot';
+    replySource?: 'ai_agent' | 'bot_flow' | 'auto_responder' | null;
     text: string;
     time: string;
     status?: 'sent' | 'delivered' | 'read' | 'failed' | 'pending';
@@ -1504,11 +1505,6 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                                         : 'bg-card text-foreground border border-border rounded-tl-xs'
                                                 }`}
                                         >
-                                            {msg.sender === 'bot' && (
-                                                <div className="flex items-center gap-1 text-[10px] text-purple-600 dark:text-purple-400 font-bold mb-1">
-                                                    <Bot className="size-3" /> Auto-Bot Reply
-                                                </div>
-                                            )}
 
                                             {/* Render Rich WhatsApp Document Card or Plain Text */}
                                             {(() => {
@@ -1790,6 +1786,31 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                                 )}
                                             </div>
                                         </div>
+                                        {msg.sender === 'bot' && (
+                                            <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 text-[10px] font-medium text-purple-600 dark:text-purple-400">
+                                                {msg.replySource === 'ai_agent' ? (
+                                                    <>
+                                                        <Sparkles className="size-2.5" />
+                                                        <span>AI Agent</span>
+                                                    </>
+                                                ) : msg.replySource === 'bot_flow' ? (
+                                                    <>
+                                                        <Bot className="size-2.5" />
+                                                        <span>Bot Flow</span>
+                                                    </>
+                                                ) : msg.replySource === 'auto_responder' ? (
+                                                    <>
+                                                        <Bot className="size-2.5" />
+                                                        <span>Auto Responder</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Bot className="size-2.5" />
+                                                        <span>Auto-Bot</span>
+                                                    </>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                                 <div ref={messagesEndRef} className="h-0 w-full" />

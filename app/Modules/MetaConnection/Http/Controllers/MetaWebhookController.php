@@ -190,7 +190,7 @@ class MetaWebhookController extends Controller
         }
         if ($org->isSubscriptionActive() && $conversation->is_opted_in && $conversation->isWindowOpen() && ! $conversation->assigned_user_id && $type !== 'order') {
             try {
-                $reply = app(AutomationService::class)->reply($org, $conversation, $text, $first);
+                $replyResult = app(AutomationService::class)->replyWithMeta($org, $conversation, $text, $first);
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Automation/AI reply failed for incoming message.', [
                     'organization_id' => $org->id,
@@ -198,9 +198,10 @@ class MetaWebhookController extends Controller
                     'conversation_id' => $conversation->id,
                     'error' => $e->getMessage(),
                 ]);
-                $reply = null;
+                $replyResult = null;
             }
-            if ($reply) {
+            if ($replyResult && ! empty($replyResult['text'])) {
+                $reply = $replyResult['text'];
                 $out = Message::create([
                     'organization_id' => $org->id,
                     'conversation_id' => $conversation->id,
@@ -209,6 +210,7 @@ class MetaWebhookController extends Controller
                     'type' => 'text',
                     'content' => $reply,
                     'status' => 'queued',
+                    'metadata' => ['reply_source' => $replyResult['source']],
                 ]);
                 $outPayload = ['to' => preg_replace('/\D/', '', $phone), 'type' => 'text', 'text' => ['body' => $reply]];
                 try {

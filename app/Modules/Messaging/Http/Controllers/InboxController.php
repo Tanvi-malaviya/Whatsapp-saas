@@ -112,6 +112,7 @@ class InboxController extends Controller
                 'messages' => $c->messages->map(fn ($m) => [
                     'id' => (string) $m->id,
                     'sender' => $m->direction === 'inbound' ? 'contact' : ($m->sender_type === 'bot' ? 'bot' : 'agent'),
+                    'replySource' => $m->metadata['reply_source'] ?? null,
                     'text' => $m->content,
                     'time' => $m->created_at ? $m->created_at->timezone('Asia/Kolkata')->format('h:i A') : '',
                     'status' => $m->status ?? 'sent',
