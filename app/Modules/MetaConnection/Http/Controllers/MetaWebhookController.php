@@ -212,7 +212,7 @@ class MetaWebhookController extends Controller
                     'status' => 'queued',
                     'metadata' => ['reply_source' => $replyResult['source']],
                 ]);
-                $outPayload = ['to' => preg_replace('/\D/', '', $phone), 'type' => 'text', 'text' => ['body' => $reply]];
+                $outPayload = ['to' => preg_replace('/\D/', '', $phone)] + ($replyResult['payload'] ?? ['type' => 'text', 'text' => ['body' => $reply]]);
                 try {
                     $sentWamid = app(MetaApi::class)->send($channel, $outPayload);
                     $out->update(['wamid' => $sentWamid, 'status' => 'sent']);

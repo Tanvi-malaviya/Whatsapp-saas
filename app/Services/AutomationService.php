@@ -29,7 +29,12 @@ class AutomationService
             return ['text' => $option['followup_reply'] ?? 'Thank you. Your response has been recorded.', 'source' => 'bot_flow'];
         }
         if ($flow) {
-            $option = collect($flow->options)->firstWhere('id', trim($text));
+            $needle = mb_strtolower(trim($text));
+            $option = collect($flow->options)->first(function ($opt) use ($needle) {
+                $idMatch = mb_strtolower(trim((string) ($opt['id'] ?? ''))) === $needle;
+                $labelMatch = mb_strtolower(trim((string) ($opt['label'] ?? ''))) === $needle;
+                return $idMatch || $labelMatch;
+            });
             if ($option) {
                 $flow->increment('execution_count');
                 $new = ['flow_id' => $flow->id];
@@ -50,7 +55,8 @@ class AutomationService
             foreach (explode(',', $candidate->trigger_keywords) as $keyword) {
                 if (trim($keyword) !== '' && mb_stripos($text, trim($keyword)) !== false) {
                     $conversation->update(['bot_state' => ['flow_id' => $candidate->id]]);
-                    $candidate->increment('execution_count'); return ['text' => $candidate->greeting_message, 'source' => 'bot_flow'];
+                    $candidate->increment('execution_count');
+                    return $this->buildBotFlowGreeting($candidate);
                 }
             }
         }
@@ -77,6 +83,66 @@ class AutomationService
         }
         return null;
     }
+    private function buildBotFlowGreeting(BotFlow $flow): array
+    {
+        $options = array_values(array_filter((array) $flow->options, fn ($opt) => ! empty($opt['id']) && trim((string) ($opt['label'] ?? '')) !== ''));
+        $bodyText = mb_substr(trim((string) $flow->greeting_message), 0, 1024);
+
+        if (empty($options)) {
+            return ['text' => $flow->greeting_message, 'source' => 'bot_flow'];
+        }
+
+        $displayLines = collect($options)->map(fn ($opt) => "• {$opt['label']}")->implode("\n");
+        $displayText = trim($flow->greeting_message . "\n\n" . $displayLines);
+
+        if (count($options) <= 3) {
+            $buttons = collect($options)->take(3)->map(fn ($opt) => [
+                'type' => 'reply',
+                'reply' => [
+                    'id' => (string) $opt['id'],
+                    'title' => mb_substr(trim((string) $opt['label']), 0, 20),
+                ],
+            ])->values()->all();
+
+            return [
+                'text' => $displayText,
+                'source' => 'bot_flow',
+                'payload' => [
+                    'type' => 'interactive',
+                    'interactive' => [
+                        'type' => 'button',
+                        'body' => ['text' => $bodyText ?: 'Please choose an option:'],
+                        'action' => ['buttons' => $buttons],
+                    ],
+                ],
+            ];
+        }
+
+        $rows = collect($options)->take(10)->map(fn ($opt) => [
+            'id' => (string) $opt['id'],
+            'title' => mb_substr(trim((string) $opt['label']), 0, 24),
+        ])->values()->all();
+
+        return [
+            'text' => $displayText,
+            'source' => 'bot_flow',
+            'payload' => [
+                'type' => 'interactive',
+                'interactive' => [
+                    'type' => 'list',
+                    'body' => ['text' => $bodyText ?: 'Please choose an option:'],
+                    'action' => [
+                        'button' => 'Choose Option',
+                        'sections' => [[
+                            'title' => mb_substr(trim((string) ($flow->name ?: 'Options')), 0, 24) ?: 'Options',
+                            'rows' => $rows,
+                        ]],
+                    ],
+                ],
+            ],
+        ];
+    }
+
     private function variables(string $text, Conversation $conversation): string
     {
         return strtr($text, ['{{name}}' => $conversation->contact_name ?: 'Customer', '{{phone}}' => $conversation->contact_phone]);

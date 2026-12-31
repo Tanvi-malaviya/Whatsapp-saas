@@ -188,4 +188,68 @@ class BotAutomationTest extends TestCase
         $reply = app(\App\Services\AutomationService::class)->reply($org, $conversation, 'Hi there', true);
         $this->assertEquals('Hello from secondary channel AI!', $reply);
     }
+
+    public function test_bot_flow_sends_interactive_tap_buttons_and_list_and_matches_tap(): void
+    {
+        [$user, $org] = $this->createOrgUser();
+
+        // 1. Flow with <= 3 options -> Interactive Reply Buttons
+        BotFlow::create([
+            'organization_id' => $org->id,
+            'name' => 'Quick Menu',
+            'trigger_keywords' => 'menu',
+            'status' => 'active',
+            'greeting_message' => 'Tap an option below:',
+            'options' => [
+                ['id' => 'opt_price', 'label' => 'Pricing', 'reply_text' => 'Starts at Rs 499', 'action_type' => 'reply'],
+                ['id' => 'opt_demo', 'label' => 'Book Demo', 'reply_text' => 'Demo booked!', 'action_type' => 'reply'],
+            ],
+        ]);
+
+        $conv = \App\Modules\Messaging\Models\Conversation::create([
+            'organization_id' => $org->id,
+            'contact_phone' => '+919999900088',
+            'contact_name' => 'Tap User',
+            'status' => 'open',
+        ]);
+
+        $res = app(\App\Services\AutomationService::class)->replyWithMeta($org, $conv, 'menu', true);
+        $this->assertEquals('bot_flow', $res['source']);
+        $this->assertEquals('interactive', $res['payload']['type']);
+        $this->assertEquals('button', $res['payload']['interactive']['type']);
+        $this->assertCount(2, $res['payload']['interactive']['action']['buttons']);
+        $this->assertEquals('opt_price', $res['payload']['interactive']['action']['buttons'][0]['reply']['id']);
+        $this->assertEquals('Pricing', $res['payload']['interactive']['action']['buttons'][0]['reply']['title']);
+
+        // Simulate user tapping the button (returns button id 'opt_price')
+        $tapRes = app(\App\Services\AutomationService::class)->replyWithMeta($org, $conv->fresh(), 'opt_price', false);
+        $this->assertEquals('Starts at Rs 499', $tapRes['text']);
+
+        // 2. Flow with 4+ options -> Interactive List
+        BotFlow::create([
+            'organization_id' => $org->id,
+            'name' => 'Full Catalog',
+            'trigger_keywords' => 'services',
+            'status' => 'active',
+            'greeting_message' => 'Choose a service:',
+            'options' => [
+                ['id' => 's1', 'label' => 'Service 1', 'reply_text' => 'S1', 'action_type' => 'reply'],
+                ['id' => 's2', 'label' => 'Service 2', 'reply_text' => 'S2', 'action_type' => 'reply'],
+                ['id' => 's3', 'label' => 'Service 3', 'reply_text' => 'S3', 'action_type' => 'reply'],
+                ['id' => 's4', 'label' => 'Service 4', 'reply_text' => 'S4', 'action_type' => 'reply'],
+            ],
+        ]);
+
+        $conv2 = \App\Modules\Messaging\Models\Conversation::create([
+            'organization_id' => $org->id,
+            'contact_phone' => '+919999900089',
+            'contact_name' => 'List User',
+            'status' => 'open',
+        ]);
+
+        $listRes = app(\App\Services\AutomationService::class)->replyWithMeta($org, $conv2, 'services', true);
+        $this->assertEquals('interactive', $listRes['payload']['type']);
+        $this->assertEquals('list', $listRes['payload']['interactive']['type']);
+        $this->assertCount(4, $listRes['payload']['interactive']['action']['sections'][0]['rows']);
+    }
 }
