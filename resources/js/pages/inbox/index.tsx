@@ -376,17 +376,22 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
 
     // Live background polling every 4 seconds to sync incoming WhatsApp messages
     useEffect(() => {
-        const syncThreads = async () => {
+        const isFiltered = searchQuery.trim() !== '' || selectedStatusFilter !== 'all' || selectedChannelFilter !== 'All channels';
+        const syncThreads = async (resetOrder = false) => {
             try {
-                const params = new URLSearchParams({ limit: String(loadedLimit) });
+                const params = new URLSearchParams({
+                    limit: String(loadedLimit),
+                    status: selectedStatusFilter,
+                });
                 if (searchQuery.trim() !== '') params.set('search', searchQuery.trim());
+                if (selectedChannelFilter !== 'All channels') params.set('channel', selectedChannelFilter);
                 const res = await fetch(`/inbox/sync?${params.toString()}`, {
                     headers: { 'Accept': 'application/json' }
                 });
                 const data = await res.json();
                 if (data.success && Array.isArray(data.threads)) {
                     const incoming: ChatThread[] = data.threads || [];
-                    if (searchQuery.trim() !== '') {
+                    if (isFiltered || resetOrder) {
                         setThreads(incoming);
                     } else {
                         // Preserve current list order during live sync so reading a chat does not jump it around until refresh
@@ -428,22 +433,26 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
             }
         };
 
-        const debounce = setTimeout(() => { void syncThreads(); }, searchQuery.trim() !== '' ? 250 : 0);
-        const interval = setInterval(() => { void syncThreads(); }, 4000);
+        const debounce = setTimeout(() => { void syncThreads(isFiltered); }, searchQuery.trim() !== '' ? 250 : 0);
+        const interval = setInterval(() => { void syncThreads(false); }, 4000);
 
         return () => {
             clearTimeout(debounce);
             clearInterval(interval);
         };
-    }, [loadedLimit, searchQuery]);
+    }, [loadedLimit, searchQuery, selectedStatusFilter, selectedChannelFilter]);
 
     const loadMoreThreads = async () => {
         if (loadingMoreThreads || !hasMoreThreads) return;
         const nextLimit = loadedLimit + 25;
         setLoadingMoreThreads(true);
         try {
-            const params = new URLSearchParams({ limit: String(nextLimit) });
+            const params = new URLSearchParams({
+                limit: String(nextLimit),
+                status: selectedStatusFilter,
+            });
             if (searchQuery.trim() !== '') params.set('search', searchQuery.trim());
+            if (selectedChannelFilter !== 'All channels') params.set('channel', selectedChannelFilter);
             const res = await fetch(`/inbox/sync?${params.toString()}`, {
                 headers: { 'Accept': 'application/json' },
             });
@@ -1191,17 +1200,14 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <h2 className="text-base font-bold text-foreground">Chats</h2>
-                                <span className="text-sm font-semibold text-muted-foreground">
-                                    {!searchQuery && selectedChannelFilter === 'All channels'
-                                        ? (selectedStatusFilter === 'all'
-                                            ? (threadCounts?.all ?? totalThreadsCount)
-                                            : selectedStatusFilter === 'unread'
-                                                ? (threadCounts?.unread ?? filteredThreads.length)
-                                                : selectedStatusFilter === 'open'
-                                                    ? (threadCounts?.open ?? filteredThreads.length)
-                                                    : (threadCounts?.resolved ?? filteredThreads.length))
-                                        : filteredThreads.length}
-                                </span>
+                                {(threadCounts?.unread ?? 0) > 0 && (
+                                    <span
+                                        title="Unread chats"
+                                        className="inline-flex items-center gap-1 rounded-full bg-[#47b672]/15 px-2 py-0.5 text-[11px] font-bold text-[#28804c] dark:text-[#52c480]"
+                                    >
+                                        {threadCounts?.unread} unread
+                                    </span>
+                                )}
                             </div>
                             <div className="flex items-center gap-1.5">
                                 <Button
@@ -1231,7 +1237,10 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                         <div className="flex items-center gap-1 p-0.5 rounded-lg bg-muted/60 text-xs">
                             <button
                                 type="button"
-                                onClick={() => setSelectedStatusFilter('all')}
+                                onClick={() => {
+                                    setLoadedLimit(25);
+                                    setSelectedStatusFilter('all');
+                                }}
                                 className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all ${selectedStatusFilter === 'all'
                                         ? 'bg-card text-foreground shadow-2xs'
                                         : 'text-muted-foreground hover:text-foreground'
@@ -1241,7 +1250,10 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setSelectedStatusFilter('unread')}
+                                onClick={() => {
+                                    setLoadedLimit(25);
+                                    setSelectedStatusFilter('unread');
+                                }}
                                 className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all ${selectedStatusFilter === 'unread'
                                         ? 'bg-card text-amber-600 dark:text-amber-400 shadow-2xs'
                                         : 'text-muted-foreground hover:text-foreground'
@@ -1251,7 +1263,10 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setSelectedStatusFilter('open')}
+                                onClick={() => {
+                                    setLoadedLimit(25);
+                                    setSelectedStatusFilter('open');
+                                }}
                                 className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all ${selectedStatusFilter === 'open'
                                         ? 'bg-card text-[#28804c] dark:text-[#52c480] shadow-2xs'
                                         : 'text-muted-foreground hover:text-foreground'
@@ -1261,7 +1276,10 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setSelectedStatusFilter('resolved')}
+                                onClick={() => {
+                                    setLoadedLimit(25);
+                                    setSelectedStatusFilter('resolved');
+                                }}
                                 className={`flex-1 py-1 rounded-md text-[11px] font-semibold transition-all ${selectedStatusFilter === 'resolved'
                                         ? 'bg-card text-muted-foreground shadow-2xs'
                                         : 'text-muted-foreground hover:text-foreground'

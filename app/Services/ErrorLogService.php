@@ -90,6 +90,10 @@ class ErrorLogService
 
     public static function classifySeverity(int $statusCode, \Throwable $e): string
     {
+        if ($statusCode === 503 && str_contains($e->getFile(), 'PreventRequestsDuringMaintenance')) {
+            return 'Small';
+        }
+
         if ($statusCode >= 500) {
             return 'High';
         }
@@ -130,6 +134,10 @@ class ErrorLogService
     {
         $lower = mb_strtolower($message);
 
+        if (str_contains($lower, 'service unavailable') || str_contains($lower, 'maintenance')) {
+            return ['exit_maintenance', 'Exit Maintenance Mode'];
+        }
+
         if (str_contains($lower, 'vite manifest') || str_contains($lower, 'view') || str_contains($lower, 'route') || str_contains($lower, 'cache')) {
             return ['clear_cache', 'Clear App Cache'];
         }
@@ -156,6 +164,7 @@ class ErrorLogService
     public static function applyFix(string $action): string
     {
         return match ($action) {
+            'exit_maintenance' => self::fixExitMaintenance(),
             'clear_cache' => self::fixClearCache(),
             'upgrade_ai_models' => self::fixUpgradeAiModels(),
             'retry_webhooks' => self::fixRetryWebhooks(),
@@ -163,6 +172,17 @@ class ErrorLogService
             'run_migrations' => self::fixRunMigrations(),
             default => 'No automated fix available for this action.',
         };
+    }
+
+    private static function fixExitMaintenance(): string
+    {
+        Artisan::call('up');
+        SystemErrorLog::where('status_code', 503)->update([
+            'is_resolved' => true,
+            'resolved_at' => now(),
+        ]);
+
+        return 'Application brought out of maintenance mode (php artisan up) and 503 logs resolved.';
     }
 
     private static function fixClearCache(): string

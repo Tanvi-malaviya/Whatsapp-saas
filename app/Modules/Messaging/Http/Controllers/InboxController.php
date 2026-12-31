@@ -53,7 +53,7 @@ class InboxController extends Controller
         }
     }
 
-    protected function getRealThreads($org, int $limit = 25, string $search = ''): array
+    protected function getRealThreads($org, int $limit = 25, string $search = '', string $status = 'all', string $channelFilter = ''): array
     {
         $this->drainPendingWebhooks($org);
 
@@ -64,6 +64,8 @@ class InboxController extends Controller
 
         $limit = max(10, min(500, $limit));
         $search = trim($search);
+        $status = in_array($status, ['all', 'unread', 'open', 'resolved'], true) ? $status : 'all';
+        $channelFilter = trim($channelFilter);
 
         $baseQuery = Conversation::where('organization_id', $org->id)
             ->when(
@@ -77,15 +79,29 @@ class InboxController extends Controller
         $openThreadsCount = (clone $baseQuery)->where('status', '!=', 'resolved')->count();
         $resolvedThreadsCount = (clone $baseQuery)->where('status', 'resolved')->count();
 
-        $filteredQuery = (clone $baseQuery)->when($search !== '', function ($q) use ($search) {
-            $q->where(function ($sub) use ($search) {
-                $sub->where('contact_name', 'like', "%{$search}%")
-                    ->orWhere('contact_phone', 'like', "%{$search}%")
-                    ->orWhereHas('messages', fn ($mq) => $mq->where('content', 'like', "%{$search}%"));
+        $filteredQuery = (clone $baseQuery)
+            ->when($status === 'unread', fn ($q) => $q->where('unread_count', '>', 0))
+            ->when($status === 'open', fn ($q) => $q->where('status', '!=', 'resolved'))
+            ->when($status === 'resolved', fn ($q) => $q->where('status', 'resolved'))
+            ->when($channelFilter !== '' && $channelFilter !== 'All channels', function ($q) use ($channels, $channelFilter) {
+                $phoneIds = $channels->where('name', $channelFilter)->pluck('phone_number_id')->filter()->values()->all();
+                if (! empty($phoneIds)) {
+                    $q->whereIn('channel_phone_number_id', $phoneIds);
+                } else {
+                    $q->whereRaw('1 = 0');
+                }
+            })
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('contact_name', 'like', "%{$search}%")
+                        ->orWhere('contact_phone', 'like', "%{$search}%")
+                        ->orWhereHas('messages', fn ($mq) => $mq->where('content', 'like', "%{$search}%"));
+                });
             });
-        });
 
-        $matchingTotal = $search !== '' ? (clone $filteredQuery)->count() : $totalThreads;
+        $matchingTotal = ($search !== '' || $status !== 'all' || ($channelFilter !== '' && $channelFilter !== 'All channels'))
+            ? (clone $filteredQuery)->count()
+            : $totalThreads;
 
         $conversations = $filteredQuery
             ->orderByDesc('last_message_at')
@@ -159,7 +175,9 @@ class InboxController extends Controller
         $org = $this->resolveOrg($request);
         $limit = max(25, min(200, (int) $request->query('limit', 25)));
         $search = trim((string) $request->query('search', ''));
-        $result = $this->getRealThreads($org, $limit, $search);
+        $status = trim((string) $request->query('status', 'all'));
+        $channelFilter = trim((string) $request->query('channel', ''));
+        $result = $this->getRealThreads($org, $limit, $search, $status, $channelFilter);
         $channels = WhatsAppChannel::where('organization_id', $org->id)
             ->where('status', 'connected')
             ->orderByDesc('is_default')
@@ -181,7 +199,9 @@ class InboxController extends Controller
         $org = $this->resolveOrg($request);
         $limit = max(25, min(500, (int) $request->query('limit', 25)));
         $search = trim((string) $request->query('search', ''));
-        $result = $this->getRealThreads($org, $limit, $search);
+        $status = trim((string) $request->query('status', 'all'));
+        $channelFilter = trim((string) $request->query('channel', ''));
+        $result = $this->getRealThreads($org, $limit, $search, $status, $channelFilter);
 
         return response()->json([
             'success' => true,

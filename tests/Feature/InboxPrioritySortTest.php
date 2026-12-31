@@ -107,5 +107,14 @@ class InboxPrioritySortTest extends TestCase
         $this->assertEquals('Unread Reply', $threads[2]['contactName']);
         $this->assertEquals(3, $resp->json('pagination.total'));
         $this->assertFalse($resp->json('pagination.hasMore'));
+
+        // Server-side tab filtering: status=unread returns only unread chats
+        $unreadResp = $this->actingAs($user)->getJson('/inbox/sync?status=unread');
+        $unreadResp->assertOk();
+        $this->assertCount(1, $unreadResp->json('threads'));
+        $this->assertEquals('Unread Reply', $unreadResp->json('threads.0.contactName'));
+        $this->assertEquals(1, $unreadResp->json('pagination.total'));
+        $this->assertEquals(3, $unreadResp->json('pagination.counts.all'));
+        $this->assertEquals(1, $unreadResp->json('pagination.counts.unread'));
     }
 }
