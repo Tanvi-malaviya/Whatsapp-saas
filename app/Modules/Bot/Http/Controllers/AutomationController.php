@@ -5,6 +5,8 @@ namespace App\Modules\Bot\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\KnowledgeDocument;
 use App\Modules\Bot\Models\BotRule;
+use App\Modules\Foundation\Models\Organization;
+use App\Modules\MetaConnection\Models\WhatsAppChannel;
 use App\Services\AiAgentService;
 use App\Shared\TenantContext;
 use Illuminate\Http\Request;
@@ -14,9 +16,26 @@ use Inertia\Inertia;
 
 class AutomationController extends Controller
 {
-    public function responder()
+    private function resolveOrg(Request $request): Organization
     {
         $org = TenantContext::get();
+        if ($org) {
+            return $org;
+        }
+
+        $orgId = TenantContext::id()
+            ?? $request->user()?->current_organization_id
+            ?? $request->user()?->organizations()->first()?->id;
+
+        $org = Organization::findOrFail($orgId);
+        TenantContext::set($org);
+
+        return $org;
+    }
+
+    public function responder(Request $request)
+    {
+        $org = $this->resolveOrg($request);
         $rules = BotRule::where('organization_id', $org->id)->orderBy('priority')->get()->map(fn ($r) => ['id' => $r->id, 'keyword' => $r->keywords, 'matchType' => $r->match_type, 'reply' => $r->reply_text, 'enabled' => $r->is_enabled]);
         $settings = $org->metadata['auto_responder'] ?? [];
 
@@ -59,8 +78,8 @@ class AutomationController extends Controller
 
     public function agent(Request $request)
     {
-        $org = TenantContext::get();
-        $channels = \App\Modules\MetaConnection\Models\WhatsappChannel::where('organization_id', $org->id)
+        $org = $this->resolveOrg($request);
+        $channels = WhatsAppChannel::where('organization_id', $org->id)
             ->orderByDesc('is_default')
             ->get(['id', 'name', 'phone_number', 'is_default']);
 
@@ -131,11 +150,17 @@ class AutomationController extends Controller
     }
     public function upload(Request $request, AiAgentService $ai)
     {
-        $data = $request->validate(['files' => 'required|array|max:5', 'files.*' => 'required|file|mimes:txt,md,csv,json,pdf,doc,docx|max:4096']);
-        abort_if(KnowledgeDocument::where('organization_id', TenantContext::id())->count() + count($data['files']) > 30, 422, 'A workspace can store up to 30 knowledge documents.');
+        $data = $request->validate([
+            'channel_id' => 'nullable|string|max:100',
+            'files' => 'required|array|max:5',
+            'files.*' => 'required|file|mimes:txt,md,csv,json,pdf,doc,docx|max:4096',
+        ]);
+        $org = $this->resolveOrg($request);
+        abort_if(KnowledgeDocument::where('organization_id', $org->id)->count() + count($data['files']) > 30, 422, 'A workspace can store up to 30 knowledge documents.');
 
-        $org = TenantContext::get();
-        $settings = $org->metadata['ai_agent'] ?? [];
+        $channelId = (string) ($data['channel_id'] ?? '');
+        $settings = ($channelId !== '' ? ($org->metadata['ai_agent_channels'][$channelId] ?? null) : null)
+            ?? ($org->metadata['ai_agent'] ?? []);
         $provider = $settings['provider'] ?? 'openai';
         $apiKey = $settings['api_key'] ?? null;
         $model = $settings['model'] ?? null;
@@ -174,7 +199,18 @@ class AutomationController extends Controller
     }
     public function test(Request $request, AiAgentService $ai)
     {
-        $data = $request->validate(['question' => 'required|string|max:4000', 'history' => 'nullable|array|max:8', 'history.*.sender' => 'required|in:user,ai', 'history.*.text' => 'required|string|max:4000']);
-        return response()->json(['success' => true, 'reply' => $ai->answer(TenantContext::get(), $data['question'], $data['history'] ?? [])]);
+        $data = $request->validate([
+            'channel_id' => 'nullable|string|max:100',
+            'question' => 'required|string|max:4000',
+            'history' => 'nullable|array|max:8',
+            'history.*.sender' => 'required|in:user,ai',
+            'history.*.text' => 'required|string|max:4000',
+        ]);
+        $org = $this->resolveOrg($request);
+
+        return response()->json([
+            'success' => true,
+            'reply' => $ai->answer($org, $data['question'], $data['history'] ?? [], $data['channel_id'] ?? null),
+        ]);
     }
 }

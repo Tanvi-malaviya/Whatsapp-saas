@@ -121,9 +121,10 @@ export default function AIAgent({
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files?.length) return;
         const body = new FormData();
+        if (selectedChannelId) body.append('channel_id', selectedChannelId);
         Array.from(e.target.files).forEach(file => body.append('files[]', file));
         setIsSaving(true);
-        try { const data = await api('/ai-agent/documents', 'POST', body); setDocs(data.docs); showToast('Documents stored and indexed.'); }
+        try { const data = await api('/ai-agent/documents', 'POST', body); setDocs(data.docs); setHasSaved(true); showToast('Documents stored and indexed.'); }
         catch (error) { showToast((error as Error).message); }
         finally { setIsSaving(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
     };
@@ -135,7 +136,7 @@ export default function AIAgent({
         e.preventDefault(); const question = testQuery.trim(); if (!question || isSimulating) return;
         const history = [...chatHistory, { sender: 'user' as const, text: question }];
         setChatHistory(history); setTestQuery(''); setIsSimulating(true);
-        try { const data = await api('/ai-agent/test', 'POST', { question, history: chatHistory.slice(-8) }); setChatHistory([...history, { sender: 'ai', text: data.reply }]); }
+        try { const data = await api('/ai-agent/test', 'POST', { channel_id: selectedChannelId || undefined, question, history: chatHistory.slice(-8) }); setChatHistory([...history, { sender: 'ai', text: data.reply }]); }
         catch (error) { showToast((error as Error).message); }
         finally { setIsSimulating(false); }
     };

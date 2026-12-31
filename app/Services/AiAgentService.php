@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\KnowledgeDocument;
 use App\Models\PlatformSetting;
 use App\Modules\Foundation\Models\Organization;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
@@ -38,12 +39,18 @@ class AiAgentService
             ]);
         }
 
-        return match ($provider) {
-            'anthropic' => $this->requestAnthropic($model, $input, $instructions, $temperature, $token),
-            'gemini' => $this->requestGemini($model, $input, $instructions, $temperature, $token),
-            'groq' => $this->requestOpenAiCompatible('https://api.groq.com/openai/v1/chat/completions', 'Groq', $model ?: 'llama-3.3-70b-versatile', $input, $instructions, $temperature, $token),
-            default => $this->requestOpenAiCompatible('https://api.openai.com/v1/chat/completions', 'OpenAI', $model ?: 'gpt-4o-mini', $input, $instructions, $temperature, $token),
-        };
+        try {
+            return match ($provider) {
+                'anthropic' => $this->requestAnthropic($model, $input, $instructions, $temperature, $token),
+                'gemini' => $this->requestGemini($model, $input, $instructions, $temperature, $token),
+                'groq' => $this->requestOpenAiCompatible('https://api.groq.com/openai/v1/chat/completions', 'Groq', $model ?: 'llama-3.3-70b-versatile', $input, $instructions, $temperature, $token),
+                default => $this->requestOpenAiCompatible('https://api.openai.com/v1/chat/completions', 'OpenAI', $model ?: 'gpt-4o-mini', $input, $instructions, $temperature, $token),
+            };
+        } catch (ConnectionException $e) {
+            throw ValidationException::withMessages([
+                'ai' => "Could not reach {$providerLabel} API. Please check your network connection and try again.",
+            ]);
+        }
     }
 
     private function requestOpenAiCompatible(
@@ -237,9 +244,10 @@ class AiAgentService
         return trim((string) ($response->json('output.0.content.0.text') ?? $response->json('output_text') ?? ''));
     }
 
-    public function answer(Organization $org, string $question, array $history = []): string
+    public function answer(Organization $org, string $question, array $history = [], ?string $channelId = null): string
     {
-        $settings = $org->metadata['ai_agent'] ?? [];
+        $channelSettings = ($channelId !== null && $channelId !== '') ? ($org->metadata['ai_agent_channels'][$channelId] ?? null) : null;
+        $settings = $channelSettings ?? ($org->metadata['ai_agent'] ?? []);
         $provider = $settings['provider'] ?? 'openai';
         $customerKey = $settings['api_key'] ?? null;
         $model = $settings['model'] ?? match ($provider) {
