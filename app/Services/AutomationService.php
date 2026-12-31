@@ -51,9 +51,20 @@ class AutomationService
             || $local->format('H:i') < ($config['opens_at'] ?? '09:00') || $local->format('H:i') >= ($config['closes_at'] ?? '17:00');
         if (($config['away_enabled'] ?? false) && $outside) { return $this->variables($config['away_message'] ?? '', $conversation); }
         if ($first && ($config['welcome_enabled'] ?? false)) { return $this->variables($config['welcome_message'] ?? '', $conversation); }
-        if ($org->metadata['ai_agent']['enabled'] ?? false) {
+        $channelId = $conversation->channel_id;
+        if (! $channelId && $conversation->channel_phone_number_id) {
+            $channelId = \App\Modules\MetaConnection\Models\WhatsAppChannel::withoutGlobalScopes()
+                ->where('organization_id', $org->id)
+                ->where('phone_number_id', $conversation->channel_phone_number_id)
+                ->value('id');
+        }
+
+        $channelAi = $channelId ? ($org->metadata['ai_agent_channels'][$channelId] ?? null) : null;
+        $aiSettings = $channelAi ?? ($org->metadata['ai_agent'] ?? []);
+
+        if ($aiSettings['enabled'] ?? false) {
             $history = $conversation->messages()->reorder()->latest()->take(8)->get()->reverse()->map(fn ($m) => ['sender' => $m->direction === 'inbound' ? 'user' : 'ai', 'text' => $m->content])->values()->all();
-            return app(AiAgentService::class)->answer($org, $text, $history);
+            return app(AiAgentService::class)->answer($org, $text, $history, $channelId);
         }
         return null;
     }

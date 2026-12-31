@@ -138,11 +138,18 @@ class AutomationController extends Controller
         $channelId = (string) ($data['channel_id'] ?? '');
         unset($data['channel_id']);
 
-        $org = TenantContext::get();
+        $org = $this->resolveOrg($request);
         $meta = $org->metadata ?? [];
         if ($channelId !== '') {
             $meta['ai_agent_channels'] = $meta['ai_agent_channels'] ?? [];
             $meta['ai_agent_channels'][$channelId] = $data;
+
+            $isDefaultChannel = WhatsAppChannel::where('organization_id', $org->id)
+                ->where('id', $channelId)
+                ->value('is_default');
+            if ($isDefaultChannel || empty($meta['ai_agent'])) {
+                $meta['ai_agent'] = $data;
+            }
         } else {
             $meta['ai_agent'] = $data;
         }

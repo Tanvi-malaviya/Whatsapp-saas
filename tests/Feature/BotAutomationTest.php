@@ -135,4 +135,54 @@ class BotAutomationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('hasSavedData', false));
     }
+
+    public function test_ai_agent_replies_on_non_default_whatsapp_numbers(): void
+    {
+        [$user, $org] = $this->createOrgUser();
+
+        $secondaryChannel = \App\Modules\MetaConnection\Models\WhatsAppChannel::create([
+            'organization_id' => $org->id,
+            'name' => 'Support Line 2',
+            'phone_number' => '+919898000002',
+            'phone_number_id' => 'pn_202',
+            'waba_id' => 'waba_202',
+            'access_token' => 'test_token',
+            'status' => 'connected',
+            'is_default' => false,
+        ]);
+
+        $org->update([
+            'metadata' => [
+                'ai_agent_channels' => [
+                    $secondaryChannel->id => [
+                        'enabled' => true,
+                        'provider' => 'anthropic',
+                        'api_key' => 'test-claude-key',
+                        'model' => 'claude-sonnet-5-6',
+                        'language' => 'en',
+                        'system_prompt' => 'Answer concisely.',
+                        'temperature' => 0.4,
+                    ],
+                ],
+            ],
+        ]);
+
+        $conversation = \App\Modules\Messaging\Models\Conversation::create([
+            'organization_id' => $org->id,
+            'channel_id' => $secondaryChannel->id,
+            'channel_phone_number_id' => 'pn_202',
+            'contact_phone' => '+919999900099',
+            'contact_name' => 'Test Customer',
+            'status' => 'open',
+        ]);
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.anthropic.com/v1/messages' => \Illuminate\Support\Facades\Http::response([
+                'content' => [['text' => 'Hello from secondary channel AI!']],
+            ], 200),
+        ]);
+
+        $reply = app(\App\Services\AutomationService::class)->reply($org, $conversation, 'Hi there', true);
+        $this->assertEquals('Hello from secondary channel AI!', $reply);
+    }
 }
