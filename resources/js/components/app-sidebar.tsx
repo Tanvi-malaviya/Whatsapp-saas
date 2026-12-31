@@ -162,6 +162,34 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
 
+                    {/* WhatsApp Channels ((•)) */}
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={isActive('/whatsapp/connect')}
+                            className={isActive('/whatsapp/connect') ? activeClass : inactiveClass}
+                            tooltip="Channels"
+                        >
+                            <Link href="/whatsapp/connect" prefetch className="flex items-center w-full">
+                                <Radio className="size-4 text-emerald-600" />
+                                <span>Channels</span>
+                                <span className="ml-auto flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-600 group-data-[collapsible=icon]:hidden">
+                                    <span className="size-1 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    Live
+                                </span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+
+                {/* ========================================================= */}
+                {/* SECTION 2: MARKETING */}
+                {/* ========================================================= */}
+                <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 select-none group-data-[collapsible=icon]:hidden">
+                    Marketing
+                </div>
+                <div className="hidden group-data-[collapsible=icon]:block my-1 w-4 h-px bg-border/50 mx-auto" />
+                <SidebarMenu className="space-y-0.5">
                     {/* Shared Inbox */}
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -199,34 +227,6 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
 
-                    {/* WhatsApp Channels ((•)) */}
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={isActive('/whatsapp/connect')}
-                            className={isActive('/whatsapp/connect') ? activeClass : inactiveClass}
-                            tooltip="Channels"
-                        >
-                            <Link href="/whatsapp/connect" prefetch className="flex items-center w-full">
-                                <Radio className="size-4 text-emerald-600" />
-                                <span>Channels</span>
-                                <span className="ml-auto flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-600 group-data-[collapsible=icon]:hidden">
-                                    <span className="size-1 rounded-full bg-emerald-500 animate-pulse"></span>
-                                    Live
-                                </span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
-
-                {/* ========================================================= */}
-                {/* SECTION 2: MARKETING */}
-                {/* ========================================================= */}
-                <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 select-none group-data-[collapsible=icon]:hidden">
-                    Marketing
-                </div>
-                <div className="hidden group-data-[collapsible=icon]:block my-1 w-4 h-px bg-border/50 mx-auto" />
-                <SidebarMenu className="space-y-0.5">
                     {/* Broadcasts */}
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -432,23 +432,6 @@ export function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-
-                    {/* System & Webhook Logs (SuperAdmin only) */}
-                    {auth?.isSuperAdmin && (
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                asChild
-                                isActive={isActive('/insights/system-logs')}
-                                className={isActive('/insights/system-logs') ? activeClass : inactiveClass}
-                                tooltip="System Logs"
-                            >
-                                <Link href="/insights/system-logs" prefetch>
-                                    <Terminal className="size-4 text-cyan-600 dark:text-cyan-400" />
-                                    <span>System Logs</span>
-                                </Link>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    )}
 
                     {/* Message History */}
                     <SidebarMenuItem>

@@ -28,7 +28,7 @@ class CommerceController extends Controller
         $orgId = $this->resolveTenantId($request);
 
         $channels = WhatsAppChannel::where('organization_id', $orgId)->get(['id', 'name', 'phone_number', 'waba_id', 'is_default']);
-        $selectedChannelId = $request->query('channel_id');
+        $selectedChannelId = $request->query('channel_id') ?: session('active_channel_id');
 
         $activeChannel = null;
         if ($selectedChannelId && $selectedChannelId !== 'all') {

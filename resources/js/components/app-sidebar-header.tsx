@@ -107,6 +107,8 @@ export function AppSidebarHeader({
         whatsapp?: {
             isConnected: boolean;
             count?: number;
+            activeChannelId?: string;
+            activeChannelName?: string;
             phoneNumber?: string;
             name?: string;
             channels?: Array<{
@@ -198,6 +200,8 @@ export function AppSidebarHeader({
                 <WhatsAppStatusPill
                     isConnected={whatsapp?.isConnected ?? false}
                     count={whatsapp?.count ?? (whatsapp?.isConnected ? 1 : 0)}
+                    activeChannelId={whatsapp?.activeChannelId}
+                    activeChannelName={whatsapp?.activeChannelName}
                     phoneNumber={whatsapp?.phoneNumber}
                     channels={whatsapp?.channels}
                 />

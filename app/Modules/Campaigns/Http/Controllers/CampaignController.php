@@ -136,12 +136,12 @@ class CampaignController extends Controller
         $org = $this->resolveOrg($request);
         TenantContext::set($org);
 
-        $channelId = $request->query('channel_id');
+        $channelId = $request->query('channel_id') ?? session('active_channel_id');
         $isAllChannels = $channelId === 'all';
 
         $channel = WhatsAppChannel::where('status', 'connected')
-            ->when($request->filled('channel_id') && ! $isAllChannels, fn ($q) => $q->whereKey($channelId))
-            ->when(! $request->filled('channel_id'), fn ($q) => $q->where('organization_id', $org->id))
+            ->when($channelId && ! $isAllChannels, fn ($q) => $q->whereKey($channelId))
+            ->when(! $channelId || $isAllChannels, fn ($q) => $q->where('organization_id', $org->id))
             ->orderByDesc('is_default')->first()
             ?? WhatsAppChannel::where('status', 'connected')->orderByDesc('is_default')->first();
 
@@ -312,7 +312,7 @@ class CampaignController extends Controller
         $maxContactsLimit = $messagingLimits['batchLimit'];
 
         return Inertia::render('campaigns/index', [
-            'channels' => WhatsAppChannel::where('status', 'connected')->get(['id', 'name', 'phone_number']),
+            'channels' => WhatsAppChannel::where('organization_id', $org->id)->where('status', 'connected')->get(['id', 'name', 'phone_number']),
             'templates' => $templates,
             'contacts' => $contacts,
             'recentCampaigns' => $recentCampaigns,

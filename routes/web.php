@@ -56,6 +56,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('channels/{id}/set-default', [\App\Modules\MetaConnection\Http\Controllers\WhatsAppChannelController::class, 'setDefault'])->name('channels.set-default');
     Route::post('channels/{id}/sync', [\App\Modules\MetaConnection\Http\Controllers\WhatsAppChannelController::class, 'syncChannel'])->name('channels.sync');
     Route::post('channels/{id}/test', [\App\Modules\MetaConnection\Http\Controllers\WhatsAppChannelController::class, 'testConnection'])->name('channels.test');
+    Route::post('channels/switch', function (\Illuminate\Http\Request $request) {
+        $orgId = \App\Shared\TenantContext::id()
+            ?? $request->user()?->current_organization_id
+            ?? $request->user()?->organizations()->first()?->id;
+
+        $channelId = trim((string) $request->input('channel_id', 'all'));
+        if ($channelId !== 'all' && $channelId !== '') {
+            $exists = \App\Modules\MetaConnection\Models\WhatsAppChannel::where('organization_id', $orgId)
+                ->where('id', $channelId)
+                ->where('status', 'connected')
+                ->exists();
+            if (! $exists) {
+                $channelId = 'all';
+            }
+        } else {
+            $channelId = 'all';
+        }
+
+        session(['active_channel_id' => $channelId]);
+
+        return back();
+    })->name('channels.switch');
+
     Route::get('channels/{id}/templates', function (string $id) { $channel = \App\Modules\MetaConnection\Models\WhatsAppChannel::findOrFail($id); return response()->json(['templates' => array_values(array_filter(app(\App\Modules\Campaigns\Http\Controllers\CampaignController::class)->getMetaTemplates($channel), fn ($t) => $t['status'] === 'APPROVED'))]); });
     Route::get('channels/{id}', [\App\Modules\MetaConnection\Http\Controllers\WhatsAppChannelController::class, 'show'])->name('channels.show');
     Route::get('whatsapp/channels/{id}', [\App\Modules\MetaConnection\Http\Controllers\WhatsAppChannelController::class, 'show'])->name('whatsapp.channels.show');
@@ -594,7 +617,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->orderByDesc('is_default')
             ->get();
 
-        $selectedChannelId = $request->query('channel_id');
+        $sessionChannelId = session('active_channel_id');
+        $selectedChannelId = $request->query('channel_id') ?: ($sessionChannelId && $sessionChannelId !== 'all' ? $sessionChannelId : null);
         $channel = ($selectedChannelId ? $channels->firstWhere('id', $selectedChannelId) : null)
             ?? $channels->firstWhere('is_default', true)
             ?? $channels->first();
@@ -644,7 +668,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ?? $request->user()?->current_organization_id
             ?? $request->user()?->organizations()->first()?->id;
 
-        $targetChannelId = $request->input('channel_id');
+        $sessionChannelId = session('active_channel_id');
+        $targetChannelId = $request->input('channel_id') ?: ($sessionChannelId && $sessionChannelId !== 'all' ? $sessionChannelId : null);
         $channel = \App\Modules\MetaConnection\Models\WhatsAppChannel::where('organization_id', $orgId)
             ->where('status', 'connected')
             ->when($targetChannelId, fn ($q) => $q->where('id', $targetChannelId))
@@ -823,7 +848,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ?? $request->user()?->current_organization_id
             ?? $request->user()?->organizations()->first()?->id;
 
-        $targetChannelId = $request->input('channel_id');
+        $sessionChannelId = session('active_channel_id');
+        $targetChannelId = $request->input('channel_id') ?: ($sessionChannelId && $sessionChannelId !== 'all' ? $sessionChannelId : null);
         $channel = \App\Modules\MetaConnection\Models\WhatsAppChannel::where('organization_id', $orgId)
             ->where('status', 'connected')
             ->when($targetChannelId, fn ($q) => $q->where('id', $targetChannelId))
@@ -856,8 +882,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ?? $request->user()?->current_organization_id
             ?? $request->user()?->organizations()->first()?->id;
 
+        $sessionChannelId = session('active_channel_id');
+        $targetChannelId = $request->input('channel_id') ?: ($sessionChannelId && $sessionChannelId !== 'all' ? $sessionChannelId : null);
         $channel = \App\Modules\MetaConnection\Models\WhatsAppChannel::where('organization_id', $orgId)
             ->where('status', 'connected')
+            ->when($targetChannelId, fn ($q) => $q->where('id', $targetChannelId))
+            ->orderByDesc('is_default')
             ->first();
 
         if (! $channel || empty($channel->access_token) || empty($channel->waba_id)) {
@@ -998,8 +1028,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ?? $request->user()?->current_organization_id
             ?? $request->user()?->organizations()->first()?->id;
 
+        $sessionChannelId = session('active_channel_id');
+        $targetChannelId = $request->query('channel_id') ?: ($sessionChannelId && $sessionChannelId !== 'all' ? $sessionChannelId : null);
         $channel = \App\Modules\MetaConnection\Models\WhatsAppChannel::where('organization_id', $orgId)
             ->where('status', 'connected')
+            ->when($targetChannelId, fn ($q) => $q->where('id', $targetChannelId))
+            ->orderByDesc('is_default')
             ->first();
 
         if (! $channel || empty($channel->access_token) || empty($channel->waba_id)) {

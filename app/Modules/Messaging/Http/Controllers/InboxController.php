@@ -60,12 +60,18 @@ class InboxController extends Controller
         $channels = WhatsAppChannel::where('organization_id', $org->id)
             ->where('status', 'connected')
             ->get();
-        $activePhoneIds = $channels->pluck('phone_number_id')->filter()->values()->all();
+        $sessionChannelId = session('active_channel_id');
+        $activeSessionChannel = ($sessionChannelId && $sessionChannelId !== 'all')
+            ? $channels->firstWhere('id', $sessionChannelId)
+            : null;
+        $channelFilter = trim($channelFilter);
+        $activePhoneIds = ($activeSessionChannel && ($channelFilter === '' || $channelFilter === 'All channels'))
+            ? array_values(array_filter([$activeSessionChannel->phone_number_id]))
+            : $channels->pluck('phone_number_id')->filter()->values()->all();
 
         $limit = max(10, min(500, $limit));
         $search = trim($search);
         $status = in_array($status, ['all', 'unread', 'open', 'resolved'], true) ? $status : 'all';
-        $channelFilter = trim($channelFilter);
 
         $baseQuery = Conversation::where('organization_id', $org->id)
             ->when(
@@ -178,11 +184,18 @@ class InboxController extends Controller
         $status = trim((string) $request->query('status', 'all'));
         $channelFilter = trim((string) $request->query('channel', ''));
         $result = $this->getRealThreads($org, $limit, $search, $status, $channelFilter);
+        $sessionChannelId = session('active_channel_id');
         $channels = WhatsAppChannel::where('organization_id', $org->id)
             ->where('status', 'connected')
             ->orderByDesc('is_default')
             ->get();
-        $channel = $channels->where('is_default', true)->first() ?? $channels->first();
+        $activeChannel = ($sessionChannelId && $sessionChannelId !== 'all')
+            ? $channels->firstWhere('id', $sessionChannelId)
+            : null;
+        if ($activeChannel) {
+            $channels = $channels->sortByDesc(fn ($c) => $c->id === $activeChannel->id)->values();
+        }
+        $channel = $activeChannel ?? $channels->where('is_default', true)->first() ?? $channels->first();
         $metaTemplates = $channel ? app(CampaignController::class)->getMetaTemplates($channel) : [];
 
         return Inertia::render('inbox/index', [
@@ -434,15 +447,23 @@ class InboxController extends Controller
     public function history(Request $request): Response
     {
         $org = $this->resolveOrg($request);
+        $sessionChannelId = session('active_channel_id');
+        $activeChannel = ($sessionChannelId && $sessionChannelId !== 'all')
+            ? WhatsAppChannel::where('organization_id', $org->id)->where('status', 'connected')->whereKey($sessionChannelId)->first()
+            : null;
+
         $conversations = Conversation::where('organization_id', $org->id)
+            ->when($activeChannel?->phone_number_id, fn ($q, $phoneId) => $q->where('channel_phone_number_id', $phoneId))
             ->with(['messages' => fn ($q) => $q->orderBy('created_at', 'asc')])
             ->orderByDesc('updated_at')
             ->paginate(20)
             ->withQueryString();
 
-        $defaultChannel = WhatsAppChannel::where('organization_id', $org->id)
-            ->where('status', 'connected')
-            ->value('name') ?? 'WhatsApp';
+        $defaultChannel = $activeChannel?->name
+            ?? WhatsAppChannel::where('organization_id', $org->id)
+                ->where('status', 'connected')
+                ->value('name')
+            ?? 'WhatsApp';
 
         $sessions = $conversations->map(function ($c) use ($defaultChannel) {
             $msgs = $c->messages;
@@ -481,7 +502,13 @@ class InboxController extends Controller
     public function stages(Request $request): Response
     {
         $org = $this->resolveOrg($request);
+        $sessionChannelId = session('active_channel_id');
+        $activeChannel = ($sessionChannelId && $sessionChannelId !== 'all')
+            ? WhatsAppChannel::where('organization_id', $org->id)->where('status', 'connected')->whereKey($sessionChannelId)->first()
+            : null;
+
         $conversations = Conversation::where('organization_id', $org->id)
+            ->when($activeChannel?->phone_number_id, fn ($q, $phoneId) => $q->where('channel_phone_number_id', $phoneId))
             ->with(['messages' => fn ($q) => $q->latest()->take(1)])
             ->orderByDesc('updated_at')
             ->get();

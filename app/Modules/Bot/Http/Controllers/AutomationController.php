@@ -83,7 +83,8 @@ class AutomationController extends Controller
             ->orderByDesc('is_default')
             ->get(['id', 'name', 'phone_number', 'is_default']);
 
-        $selectedChannelId = (string) ($request->query('channel_id') ?: ($channels->first()?->id ?? ''));
+        $sessionChannelId = session('active_channel_id');
+        $selectedChannelId = (string) (($request->query('channel_id') ?: ($sessionChannelId && $sessionChannelId !== 'all' ? $sessionChannelId : null)) ?: ($channels->first()?->id ?? ''));
         $selectedChannel = $channels->firstWhere('id', $selectedChannelId);
         $channelSettings = $selectedChannelId ? ($org->metadata['ai_agent_channels'][$selectedChannelId] ?? null) : null;
         $settings = $channelSettings ?? (($selectedChannel?->is_default && empty($org->metadata['ai_agent_channels'])) ? ($org->metadata['ai_agent'] ?? []) : []);

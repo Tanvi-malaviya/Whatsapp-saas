@@ -80,12 +80,18 @@ class HandleInertiaRequests extends Middleware
                     ->get();
 
                 $defaultChannel = $channels->firstWhere('is_default', true) ?? $channels->first();
+                $sessionChannelId = session('active_channel_id');
+                $activeChannel = ($sessionChannelId && $sessionChannelId !== 'all')
+                    ? ($channels->firstWhere('id', $sessionChannelId) ?? $defaultChannel)
+                    : ($sessionChannelId === 'all' ? null : $defaultChannel);
 
                 return [
                     'isConnected' => $channels->isNotEmpty(),
                     'count' => $channels->count(),
-                    'phoneNumber' => $defaultChannel?->phone_number,
-                    'name' => $defaultChannel?->name,
+                    'activeChannelId' => $sessionChannelId === 'all' ? 'all' : ($activeChannel?->id ?? 'all'),
+                    'activeChannelName' => $sessionChannelId === 'all' ? 'All Numbers' : ($activeChannel?->name ?? 'WhatsApp'),
+                    'phoneNumber' => $sessionChannelId === 'all' ? 'All Numbers' : $activeChannel?->phone_number,
+                    'name' => $activeChannel?->name,
                     'channels' => $channels->map(fn($c) => [
                         'id' => $c->id,
                         'name' => $c->name,
