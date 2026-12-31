@@ -108,6 +108,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('settings/test-email', [\App\Http\Controllers\AdminController::class, 'sendTestEmail'])->name('settings.test-email');
             Route::post('diagnostics/autofix', [\App\Http\Controllers\AdminController::class, 'autoFixDiagnostics'])->name('diagnostics.autofix');
             Route::get('diagnostics', [\App\Http\Controllers\AdminController::class, 'diagnosticsReport'])->name('diagnostics.index');
+            Route::get('logs', [\App\Http\Controllers\AdminController::class, 'logs'])->name('logs');
+            Route::post('logs/{id}/fix', [\App\Http\Controllers\AdminController::class, 'fixErrorLog'])->name('logs.fix');
+            Route::post('logs/{id}/resolve', [\App\Http\Controllers\AdminController::class, 'resolveErrorLog'])->name('logs.resolve');
+            Route::delete('logs/clear-resolved', [\App\Http\Controllers\AdminController::class, 'clearResolvedLogs'])->name('logs.clear');
         });
 
     // B2B Agent & Reseller Partner Portal

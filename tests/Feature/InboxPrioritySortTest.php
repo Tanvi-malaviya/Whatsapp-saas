@@ -102,9 +102,9 @@ class InboxPrioritySortTest extends TestCase
 
         $threads = $resp->json('threads');
         $this->assertCount(3, $threads);
-        $this->assertEquals('Unread Reply', $threads[0]['contactName']);
+        $this->assertEquals('Outbound Only', $threads[0]['contactName']);
         $this->assertEquals('Replied Read', $threads[1]['contactName']);
-        $this->assertEquals('Outbound Only', $threads[2]['contactName']);
+        $this->assertEquals('Unread Reply', $threads[2]['contactName']);
         $this->assertEquals(3, $resp->json('pagination.total'));
         $this->assertFalse($resp->json('pagination.hasMore'));
     }

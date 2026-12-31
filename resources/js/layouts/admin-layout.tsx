@@ -13,6 +13,7 @@ import {
     CreditCard,
     Wallet,
     BarChart3,
+    ShieldAlert,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
@@ -75,6 +76,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             title: 'Global Settings',
             href: '/admin/settings',
             icon: Settings,
+        },
+        {
+            title: 'Logs & Errors',
+            href: '/admin/logs',
+            icon: ShieldAlert,
         },
     ];
 

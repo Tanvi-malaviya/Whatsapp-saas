@@ -1262,4 +1262,106 @@ class AdminController extends Controller
             'channelHealth' => $channelHealth,
         ]);
     }
+
+    public function logs(Request $request): Response
+    {
+        $this->ensureSuperAdmin($request);
+
+        $severity = trim((string) $request->query('severity', 'all'));
+        $status = trim((string) $request->query('status', 'unresolved'));
+        $search = trim((string) $request->query('search', ''));
+
+        $baseQuery = \App\Models\SystemErrorLog::query();
+
+        $counts = [
+            'unresolved' => (clone $baseQuery)->where('is_resolved', false)->count(),
+            'high' => (clone $baseQuery)->where('is_resolved', false)->where('severity', 'High')->count(),
+            'normal' => (clone $baseQuery)->where('is_resolved', false)->where('severity', 'Normal')->count(),
+            'small' => (clone $baseQuery)->where('is_resolved', false)->where('severity', 'Small')->count(),
+            'resolved' => (clone $baseQuery)->where('is_resolved', true)->count(),
+        ];
+
+        $query = \App\Models\SystemErrorLog::query()
+            ->when($status === 'unresolved', fn ($q) => $q->where('is_resolved', false))
+            ->when($status === 'resolved', fn ($q) => $q->where('is_resolved', true))
+            ->when(in_array($severity, ['High', 'Normal', 'Small'], true), fn ($q) => $q->where('severity', $severity))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('message', 'like', "%{$search}%")
+                        ->orWhere('error_type', 'like', "%{$search}%")
+                        ->orWhere('url', 'like', "%{$search}%")
+                        ->orWhere('status_code', 'like', "%{$search}%");
+                });
+            })
+            ->orderByRaw("CASE severity WHEN 'High' THEN 1 WHEN 'Normal' THEN 2 ELSE 3 END ASC")
+            ->orderByDesc('last_seen_at');
+
+        $logs = $query->paginate(25)->withQueryString()->through(fn ($log) => [
+            'id' => $log->id,
+            'severity' => $log->severity,
+            'status_code' => $log->status_code,
+            'error_type' => $log->error_type,
+            'message' => $log->message,
+            'exception_class' => $log->exception_class ? class_basename($log->exception_class) : null,
+            'file' => $log->file ? basename($log->file) . ($log->line ? ':' . $log->line : '') : null,
+            'url' => $log->url,
+            'method' => $log->method,
+            'fix_action' => $log->fix_action,
+            'fix_label' => $log->fix_label,
+            'is_resolved' => (bool) $log->is_resolved,
+            'occurrences' => $log->occurrences,
+            'last_seen_at' => $log->last_seen_at?->timezone('Asia/Kolkata')->format('d M Y, h:i A'),
+        ]);
+
+        return Inertia::render('admin/logs', [
+            'logs' => $logs,
+            'counts' => $counts,
+            'filters' => [
+                'severity' => $severity,
+                'status' => $status,
+                'search' => $search,
+            ],
+        ]);
+    }
+
+    public function fixErrorLog(Request $request, int $id): JsonResponse
+    {
+        $this->ensureSuperAdmin($request);
+        $log = \App\Models\SystemErrorLog::findOrFail($id);
+
+        if (! $log->fix_action) {
+            return response()->json(['success' => false, 'message' => 'This error requires manual review and cannot be auto-fixed.'], 422);
+        }
+
+        $resultMessage = \App\Services\ErrorLogService::applyFix($log->fix_action);
+        $log->update([
+            'is_resolved' => true,
+            'resolved_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $resultMessage,
+        ]);
+    }
+
+    public function resolveErrorLog(Request $request, int $id): JsonResponse
+    {
+        $this->ensureSuperAdmin($request);
+        $log = \App\Models\SystemErrorLog::findOrFail($id);
+        $log->update([
+            'is_resolved' => ! $log->is_resolved,
+            'resolved_at' => ! $log->is_resolved ? now() : null,
+        ]);
+
+        return response()->json(['success' => true]);
+    }
+
+    public function clearResolvedLogs(Request $request): JsonResponse
+    {
+        $this->ensureSuperAdmin($request);
+        \App\Models\SystemErrorLog::where('is_resolved', true)->delete();
+
+        return response()->json(['success' => true]);
+    }
 }

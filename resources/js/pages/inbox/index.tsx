@@ -604,11 +604,27 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
 
             const data = await res.json().catch(() => null);
             if (res.ok && data?.success) {
-                setNewChatStatus({ success: true, message: data.message });
-                setTimeout(() => {
-                    setShowNewChatDialog(false);
-                    window.location.href = '/inbox';
-                }, 800);
+                const synced = await fetch(`/inbox/sync?limit=${loadedLimit}`, { headers: { Accept: 'application/json' } }).then((r) => r.json()).catch(() => null);
+                if (synced?.success && Array.isArray(synced.threads)) {
+                    setThreads(synced.threads);
+                    if (synced.pagination) {
+                        setHasMoreThreads(Boolean(synced.pagination.hasMore));
+                        setTotalThreadsCount(Number(synced.pagination.total ?? synced.threads.length));
+                        if (synced.pagination.counts) setThreadCounts(synced.pagination.counts);
+                    }
+                    const thread = synced.threads.find((item: ChatThread) => String(item.id) === String(data.conversation_id)) || synced.threads[0];
+                    if (thread) {
+                        setSelectedThread(thread);
+                        setMessages((prev) => ({
+                            ...prev,
+                            [thread.id]: thread.messages ?? (data.chat_message ? [data.chat_message] : []),
+                        }));
+                    }
+                }
+                setShowNewChatDialog(false);
+                setNewChatPhone('');
+                setNewChatName('');
+                setNewChatStatus(null);
             } else {
                 setNewChatStatus({ success: false, message: sendError(data, res.status) });
                 if (data?.conversation_id && data?.chat_message) {

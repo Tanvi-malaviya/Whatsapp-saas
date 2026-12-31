@@ -88,8 +88,8 @@ class InboxController extends Controller
         $matchingTotal = $search !== '' ? (clone $filteredQuery)->count() : $totalThreads;
 
         $conversations = $filteredQuery
-            ->orderByRaw("CASE WHEN unread_count > 0 THEN 2 WHEN (SELECT direction FROM messages WHERE messages.conversation_id = conversations.id ORDER BY created_at DESC, id DESC LIMIT 1) = 'inbound' THEN 1 ELSE 0 END DESC")
             ->orderByDesc('last_message_at')
+            ->orderByDesc('id')
             ->take($limit)
             ->with(['messages' => fn ($q) => $q->orderBy('created_at', 'asc')])
             ->get();
@@ -395,7 +395,13 @@ class InboxController extends Controller
             return response()->json([...$reply->getData(true), 'conversation_id' => $conversation->id], $reply->getStatusCode());
         }
 
-        return response()->json(['success' => true, 'conversation_id' => $conversation->id, 'message' => 'Message accepted by Meta.', 'meta_delivered' => true]);
+        return response()->json([
+            'success' => true,
+            'conversation_id' => $conversation->id,
+            'message' => 'Message accepted by Meta.',
+            'chat_message' => $reply->getData(true)['message'] ?? null,
+            'meta_delivered' => true,
+        ]);
     }
 
     public function simulateInbound(Request $request): JsonResponse
