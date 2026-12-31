@@ -670,7 +670,7 @@ export default function CampaignsList({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div className="rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
                         <p className="text-xs font-medium text-muted-foreground">Campaigns</p>
-                        <p className="text-2xl font-bold tabular-nums text-foreground mt-1.5">{recentCampaigns.length}</p>
+                        <p className="text-2xl font-bold tabular-nums text-foreground mt-1.5">{totalCampaignsCount}</p>
                         <p className="text-[11px] text-muted-foreground mt-1">{completedCampaignsCount} completed</p>
                     </div>
 
@@ -1058,7 +1058,7 @@ export default function CampaignsList({
                 )}
 
                 {/* Empty State when no campaigns have been launched yet */}
-                {recentCampaigns.length === 0 && (
+                {totalCampaignsCount === 0 && (
                     <div className="bg-card rounded-2xl border border-border/80 p-6 sm:p-8 shadow-2xs space-y-6 my-4">
                         <div className="text-center max-w-xl mx-auto space-y-2">
                             <span className="inline-block rounded-full bg-amber-500/10 px-3 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">

@@ -122,6 +122,12 @@ interface TeamInboxProps {
         total: number;
         hasMore: boolean;
         perPage: number;
+        counts?: {
+            all: number;
+            unread: number;
+            open: number;
+            resolved: number;
+        };
     };
     channels?: any[];
     metaTemplates?: any[];
@@ -132,6 +138,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
     const [loadedLimit, setLoadedLimit] = useState<number>(threadsPagination?.loaded || initialThreads.length || 25);
     const [hasMoreThreads, setHasMoreThreads] = useState<boolean>(threadsPagination?.hasMore ?? false);
     const [totalThreadsCount, setTotalThreadsCount] = useState<number>(threadsPagination?.total ?? initialThreads.length);
+    const [threadCounts, setThreadCounts] = useState(threadsPagination?.counts ?? null);
     const [loadingMoreThreads, setLoadingMoreThreads] = useState<boolean>(false);
     const [metaTemplates, setMetaTemplates] = useState(initialTemplates);
     const [directTemplates, setDirectTemplates] = useState(initialTemplates);
@@ -378,6 +385,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                     if (data.pagination) {
                         setHasMoreThreads(Boolean(data.pagination.hasMore));
                         setTotalThreadsCount(Number(data.pagination.total ?? data.threads.length));
+                        if (data.pagination.counts) setThreadCounts(data.pagination.counts);
                     }
 
                     setSelectedThread((prev) => {
@@ -421,6 +429,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                 if (data.pagination) {
                     setHasMoreThreads(Boolean(data.pagination.hasMore));
                     setTotalThreadsCount(Number(data.pagination.total ?? data.threads.length));
+                    if (data.pagination.counts) setThreadCounts(data.pagination.counts);
                 }
             }
         } catch {
@@ -1179,7 +1188,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                         : 'text-muted-foreground hover:text-foreground'
                                     }`}
                             >
-                                All ({threads.length})
+                                All ({threadCounts?.all ?? totalThreadsCount})
                             </button>
                             <button
                                 type="button"
@@ -1189,7 +1198,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                         : 'text-muted-foreground hover:text-foreground'
                                     }`}
                             >
-                                Unread ({threads.filter((t) => t.unread > 0 || t.lastMessageDirection === 'inbound').length})
+                                Unread ({threadCounts?.unread ?? threads.filter((t) => t.unread > 0 || t.lastMessageDirection === 'inbound').length})
                             </button>
                             <button
                                 type="button"
@@ -1199,7 +1208,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                         : 'text-muted-foreground hover:text-foreground'
                                     }`}
                             >
-                                Open ({threads.filter((t) => t.status !== 'resolved').length})
+                                Open ({threadCounts?.open ?? threads.filter((t) => t.status !== 'resolved').length})
                             </button>
                             <button
                                 type="button"
@@ -1209,7 +1218,7 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                                         : 'text-muted-foreground hover:text-foreground'
                                     }`}
                             >
-                                Resolved ({threads.filter((t) => t.status === 'resolved').length})
+                                Resolved ({threadCounts?.resolved ?? threads.filter((t) => t.status === 'resolved').length})
                             </button>
                         </div>
 

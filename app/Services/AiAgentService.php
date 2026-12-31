@@ -251,10 +251,10 @@ class AiAgentService
         $provider = $settings['provider'] ?? 'openai';
         $customerKey = $settings['api_key'] ?? null;
         $model = $settings['model'] ?? match ($provider) {
-            'anthropic' => 'claude-3-5-sonnet-20241022',
+            'anthropic' => 'claude-sonnet-4-20250514',
             'gemini' => 'gemini-2.5-flash',
             'groq' => 'llama-3.3-70b-versatile',
-            default => 'gpt-4o-mini',
+            default => 'gpt-4.1-mini',
         };
 
         $words = preg_split('/\W+/u', mb_strtolower($question), -1, PREG_SPLIT_NO_EMPTY);

@@ -72,6 +72,14 @@ class InboxController extends Controller
             );
 
         $totalThreads = (clone $baseQuery)->count();
+        $unreadThreadsCount = (clone $baseQuery)
+            ->where(function ($q) {
+                $q->where('unread_count', '>', 0)
+                    ->orWhereRaw("(SELECT direction FROM messages WHERE messages.conversation_id = conversations.id ORDER BY created_at DESC, id DESC LIMIT 1) = 'inbound'");
+            })
+            ->count();
+        $openThreadsCount = (clone $baseQuery)->where('status', '!=', 'resolved')->count();
+        $resolvedThreadsCount = (clone $baseQuery)->where('status', 'resolved')->count();
 
         $conversations = (clone $baseQuery)
             ->orderByRaw("CASE WHEN unread_count > 0 THEN 2 WHEN (SELECT direction FROM messages WHERE messages.conversation_id = conversations.id ORDER BY created_at DESC, id DESC LIMIT 1) = 'inbound' THEN 1 ELSE 0 END DESC")
@@ -120,6 +128,12 @@ class InboxController extends Controller
                 'total' => $totalThreads,
                 'hasMore' => count($threads) < $totalThreads,
                 'perPage' => 25,
+                'counts' => [
+                    'all' => $totalThreads,
+                    'unread' => $unreadThreadsCount,
+                    'open' => $openThreadsCount,
+                    'resolved' => $resolvedThreadsCount,
+                ],
             ],
         ];
     }
