@@ -466,49 +466,26 @@ export default function AIAgent({
                                         >
                                             {provider === 'openai' && (
                                                 <>
-                                                    <optgroup label="Latest (GPT-6 Series)">
-                                                        <option value="gpt-6.2-sol">GPT-6.2 Sol (Balanced &amp; Recommended)</option>
-                                                        <option value="gpt-6.3-astra">GPT-6.3 Astra (Flagship Reasoning)</option>
-                                                        <option value="gpt-6.1-terra">GPT-6.1 Terra (Fast &amp; Multimodal)</option>
-                                                        <option value="gpt-6-luna">GPT-6 Luna (Ultra Low Cost)</option>
-                                                    </optgroup>
-                                                    <optgroup label="Stable &amp; Widely Supported">
-                                                        <option value="gpt-4.1">GPT-4.1</option>
-                                                        <option value="gpt-4.1-mini">GPT-4.1 Mini (Fast &amp; Cost-Effective)</option>
-                                                        <option value="gpt-4.1-nano">GPT-4.1 Nano</option>
-                                                        <option value="gpt-4o">GPT-4o</option>
-                                                        <option value="gpt-4o-mini">GPT-4o Mini</option>
-                                                    </optgroup>
+                                                    <option value="gpt-6.2-sol">GPT-6.2 Sol (Balanced &amp; Recommended)</option>
+                                                    <option value="gpt-6.3-astra">GPT-6.3 Astra (Flagship Reasoning)</option>
+                                                    <option value="gpt-6.1-terra">GPT-6.1 Terra (Fast &amp; Multimodal)</option>
+                                                    <option value="gpt-6-luna">GPT-6 Luna (Ultra Low Cost)</option>
                                                 </>
                                             )}
                                             {provider === 'anthropic' && (
                                                 <>
-                                                    <optgroup label="Latest (Claude 5 Series)">
-                                                        <option value="claude-sonnet-5-6">Claude Sonnet 5.6 (Best Speed &amp; Intelligence)</option>
-                                                        <option value="claude-opus-5-6">Claude Opus 5.6 (Most Capable)</option>
-                                                        <option value="claude-haiku-5-5">Claude Haiku 5.5 (Fastest &amp; Low Cost)</option>
-                                                    </optgroup>
-                                                    <optgroup label="Stable &amp; Widely Supported">
-                                                        <option value="claude-sonnet-4-20250514">Claude Sonnet 4</option>
-                                                        <option value="claude-3-7-sonnet-20250219">Claude 3.7 Sonnet</option>
-                                                        <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet</option>
-                                                        <option value="claude-3-5-haiku-20241022">Claude 3.5 Haiku</option>
-                                                    </optgroup>
+                                                    <option value="claude-sonnet-5-6">Claude Sonnet 5.6 (Best Speed &amp; Intelligence)</option>
+                                                    <option value="claude-opus-5-6">Claude Opus 5.6 (Most Capable)</option>
+                                                    <option value="claude-haiku-5-5">Claude Haiku 5.5 (Fastest &amp; Low Cost)</option>
+                                                    <option value="claude-fable-5-2">Claude Fable 5.2 (Deep Reasoning)</option>
                                                 </>
                                             )}
                                             {provider === 'gemini' && (
                                                 <>
-                                                    <optgroup label="Latest (Gemini 3 Series)">
-                                                        <option value="gemini-3.8-flash">Gemini 3.8 Flash (Latest Fast &amp; Smart)</option>
-                                                        <option value="gemini-3.6-flash">Gemini 3.6 Flash (Stable)</option>
-                                                        <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (Complex Docs &amp; Reasoning)</option>
-                                                        <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite (Low Cost)</option>
-                                                    </optgroup>
-                                                    <optgroup label="Stable &amp; Widely Supported">
-                                                        <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-                                                        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite</option>
-                                                        <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-                                                    </optgroup>
+                                                    <option value="gemini-3.8-flash">Gemini 3.8 Flash (Latest Fast &amp; Smart)</option>
+                                                    <option value="gemini-3.6-flash">Gemini 3.6 Flash (Stable)</option>
+                                                    <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (Complex Docs &amp; Reasoning)</option>
+                                                    <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite (Low Cost)</option>
                                                 </>
                                             )}
                                             {provider === 'groq' && (

@@ -100,17 +100,23 @@ class AiAgentService
             ];
         }
 
-        $response = Http::withHeaders([
-            'x-api-key' => $token,
-            'anthropic-version' => '2023-06-01',
-            'content-type' => 'application/json',
-        ])->timeout(45)->post('https://api.anthropic.com/v1/messages', [
+        $payload = [
             'model' => $model ?: 'claude-sonnet-5-6',
             'system' => $instructions,
             'messages' => $messages,
             'max_tokens' => 1200,
-            'temperature' => $temperature,
-        ]);
+        ];
+
+        $modelId = $payload['model'];
+        if (str_starts_with($modelId, 'claude-3-')) {
+            $payload['temperature'] = $temperature;
+        }
+
+        $response = Http::withHeaders([
+            'x-api-key' => $token,
+            'anthropic-version' => '2023-06-01',
+            'content-type' => 'application/json',
+        ])->timeout(45)->post('https://api.anthropic.com/v1/messages', $payload);
 
         if (! $response->successful()) {
             $err = $response->json('error.message') ?? 'Anthropic Claude service error';
