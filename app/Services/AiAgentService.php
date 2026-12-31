@@ -118,10 +118,25 @@ class AiAgentService
     {
         $messages = [];
         foreach ($input as $msg) {
-            $messages[] = [
-                'role' => in_array($msg['role'] ?? '', ['assistant', 'ai']) ? 'assistant' : 'user',
-                'content' => is_string($msg['content'] ?? '') ? $msg['content'] : json_encode($msg['content']),
-            ];
+            $role = in_array($msg['role'] ?? '', ['assistant', 'ai']) ? 'assistant' : 'user';
+            $content = trim(is_string($msg['content'] ?? '') ? $msg['content'] : json_encode($msg['content']));
+            if ($content === '') {
+                continue;
+            }
+            $lastIdx = count($messages) - 1;
+            if ($lastIdx >= 0 && $messages[$lastIdx]['role'] === $role) {
+                if ($messages[$lastIdx]['content'] !== $content) {
+                    $messages[$lastIdx]['content'] .= "\n" . $content;
+                }
+            } else {
+                $messages[] = [
+                    'role' => $role,
+                    'content' => $content,
+                ];
+            }
+        }
+        if (! empty($messages) && $messages[0]['role'] !== 'user') {
+            array_shift($messages);
         }
 
         $payload = [
@@ -147,8 +162,17 @@ class AiAgentService
             throw ValidationException::withMessages(['ai' => 'Claude Error: ' . $err]);
         }
 
-        $reply = $response->json('content.0.text');
-        if (! trim((string) $reply)) {
+        $reply = collect($response->json('content', []))
+            ->filter(fn ($block) => ($block['type'] ?? '') === 'text' && trim((string) ($block['text'] ?? '')) !== '')
+            ->pluck('text')
+            ->implode("\n");
+
+        if (trim($reply) === '') {
+            \Illuminate\Support\Facades\Log::warning('Anthropic returned no text content.', [
+                'model' => $modelId,
+                'stop_reason' => $response->json('stop_reason'),
+                'content_types' => collect($response->json('content', []))->pluck('type')->all(),
+            ]);
             throw ValidationException::withMessages(['ai' => 'Claude returned an empty response.']);
         }
 

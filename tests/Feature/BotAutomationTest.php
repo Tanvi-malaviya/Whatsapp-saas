@@ -178,7 +178,10 @@ class BotAutomationTest extends TestCase
 
         \Illuminate\Support\Facades\Http::fake([
             'https://api.anthropic.com/v1/messages' => \Illuminate\Support\Facades\Http::response([
-                'content' => [['text' => 'Hello from secondary channel AI!']],
+                'content' => [
+                    ['type' => 'thinking', 'thinking' => 'Internal reasoning...'],
+                    ['type' => 'text', 'text' => 'Hello from secondary channel AI!'],
+                ],
             ], 200),
         ]);
 
