@@ -276,4 +276,57 @@ class BotAutomationTest extends TestCase
             'verified' => true,
         ]);
     }
+
+    public function test_ai_agent_only_replies_on_configured_number(): void
+    {
+        [$user, $org] = $this->createOrgUser();
+
+        $ch1 = \App\Modules\MetaConnection\Models\WhatsAppChannel::create([
+            'organization_id' => $org->id,
+            'name' => 'Line 1',
+            'phone_number' => '+919898000011',
+            'phone_number_id' => 'pn_11',
+            'waba_id' => 'waba_11',
+            'access_token' => 'test_token',
+            'status' => 'connected',
+            'is_default' => true,
+        ]);
+
+        $ch2 = \App\Modules\MetaConnection\Models\WhatsAppChannel::create([
+            'organization_id' => $org->id,
+            'name' => 'Line 2',
+            'phone_number' => '+919898000022',
+            'phone_number_id' => 'pn_22',
+            'waba_id' => 'waba_22',
+            'access_token' => 'test_token',
+            'status' => 'connected',
+            'is_default' => false,
+        ]);
+
+        // Enable AI Agent ONLY on ch1
+        $org->update([
+            'metadata' => [
+                'ai_agent_channels' => [
+                    $ch1->id => [
+                        'enabled' => true,
+                        'provider' => 'openai',
+                        'api_key' => 'sk-test',
+                        'model' => 'gpt-6.2-sol',
+                    ],
+                ],
+            ],
+        ]);
+
+        $convOnCh2 = \App\Modules\Messaging\Models\Conversation::create([
+            'organization_id' => $org->id,
+            'channel_id' => $ch2->id,
+            'channel_phone_number_id' => 'pn_22',
+            'contact_phone' => '+919999900055',
+            'contact_name' => 'Ch2 User',
+            'status' => 'open',
+        ]);
+
+        $reply = app(\App\Services\AutomationService::class)->reply($org, $convOnCh2, 'Hello', true);
+        $this->assertNull($reply);
+    }
 }

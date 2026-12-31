@@ -75,7 +75,19 @@ class AutomationService
         }
 
         $channelAi = $channelId ? ($org->metadata['ai_agent_channels'][$channelId] ?? null) : null;
-        $aiSettings = $channelAi ?? ($org->metadata['ai_agent'] ?? []);
+        if ($channelAi !== null) {
+            $aiSettings = $channelAi;
+        } elseif (empty($org->metadata['ai_agent_channels'])) {
+            // Legacy single-channel fallback only when no per-channel settings exist
+            $isDefault = $channelId
+                ? (bool) \App\Modules\MetaConnection\Models\WhatsAppChannel::withoutGlobalScopes()
+                    ->where('id', $channelId)
+                    ->value('is_default')
+                : true;
+            $aiSettings = $isDefault ? ($org->metadata['ai_agent'] ?? []) : [];
+        } else {
+            $aiSettings = [];
+        }
 
         if ($aiSettings['enabled'] ?? false) {
             $history = $conversation->messages()->reorder()->latest()->take(8)->get()->reverse()->map(fn ($m) => ['sender' => $m->direction === 'inbound' ? 'user' : 'ai', 'text' => $m->content])->values()->all();

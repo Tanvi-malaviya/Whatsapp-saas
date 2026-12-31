@@ -356,7 +356,7 @@ class AiAgentService
     public function answer(Organization $org, string $question, array $history = [], ?string $channelId = null): string
     {
         $channelSettings = ($channelId !== null && $channelId !== '') ? ($org->metadata['ai_agent_channels'][$channelId] ?? null) : null;
-        $settings = $channelSettings ?? ($org->metadata['ai_agent'] ?? []);
+        $settings = $channelSettings ?? (empty($org->metadata['ai_agent_channels']) ? ($org->metadata['ai_agent'] ?? []) : []);
         $provider = $settings['provider'] ?? 'openai';
         $customerKey = $settings['api_key'] ?? null;
         $model = $this->normalizeModel($provider, $settings['model'] ?? null);

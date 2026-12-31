@@ -86,7 +86,7 @@ class AutomationController extends Controller
         $selectedChannelId = (string) ($request->query('channel_id') ?: ($channels->first()?->id ?? ''));
         $selectedChannel = $channels->firstWhere('id', $selectedChannelId);
         $channelSettings = $selectedChannelId ? ($org->metadata['ai_agent_channels'][$selectedChannelId] ?? null) : null;
-        $settings = $channelSettings ?? (($selectedChannel?->is_default || empty($org->metadata['ai_agent_channels'])) ? ($org->metadata['ai_agent'] ?? []) : []);
+        $settings = $channelSettings ?? (($selectedChannel?->is_default && empty($org->metadata['ai_agent_channels'])) ? ($org->metadata['ai_agent'] ?? []) : []);
         $docs = $this->documents();
 
         return Inertia::render('bot/ai-agent', [
@@ -147,13 +147,6 @@ class AutomationController extends Controller
         if ($channelId !== '') {
             $meta['ai_agent_channels'] = $meta['ai_agent_channels'] ?? [];
             $meta['ai_agent_channels'][$channelId] = $data;
-
-            $isDefaultChannel = WhatsAppChannel::where('organization_id', $org->id)
-                ->where('id', $channelId)
-                ->value('is_default');
-            if ($isDefaultChannel || empty($meta['ai_agent'])) {
-                $meta['ai_agent'] = $data;
-            }
         } else {
             $meta['ai_agent'] = $data;
         }
