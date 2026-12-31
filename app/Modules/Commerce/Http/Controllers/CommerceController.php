@@ -40,31 +40,59 @@ class CommerceController extends Controller
 
         // Clean up legacy demo products & orders
         CommerceProduct::where('organization_id', $orgId)
-            ->whereIn('retailer_id', ['TSHIRT-POLO-BLK', 'WATCH-PRO-01', 'EARBUDS-ANC-02', 'BOTTLE-STEEL-1L'])
+            ->whereIn('retailer_id', ['TSHIRT-POLO-BLK', 'WATCH-PRO-01', 'EARBUDS-ANC-02', 'EARBUDS-TWS-02', 'BOTTLE-STEEL-1L', 'WALLET-LTHR-BRN'])
             ->delete();
         CommerceOrder::where('organization_id', $orgId)
             ->where('customer_name', 'Tanvi Malaviya')
             ->delete();
 
-        $products = CommerceProduct::where('organization_id', $orgId)
+        $search = trim((string) $request->query('search', ''));
+        $category = trim((string) $request->query('category', 'ALL'));
+        $effectiveChannelId = $selectedChannelId ?: ($activeChannel?->id ?: 'all');
+
+        $productsQuery = CommerceProduct::where('organization_id', $orgId)
             ->with('channel:id,name,phone_number')
-            ->when($selectedChannelId && $selectedChannelId !== 'all', function ($q) use ($selectedChannelId) {
-                $q->where(function ($sub) use ($selectedChannelId) {
-                    $sub->where('channel_id', $selectedChannelId)->orWhereNull('channel_id');
+            ->when($effectiveChannelId !== 'all', fn ($q) => $q->where('channel_id', $effectiveChannelId))
+            ->when($category !== '' && $category !== 'ALL', fn ($q) => $q->where('category', $category))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('name', 'like', "%{$search}%")
+                        ->orWhere('retailer_id', 'like', "%{$search}%")
+                        ->orWhere('category', 'like', "%{$search}%");
                 });
             })
-            ->orderBy('created_at', 'desc')
-            ->get();
+            ->orderBy('created_at', 'desc');
+
+        $products = $productsQuery->paginate(12, ['*'], 'products_page')->withQueryString();
 
         $orders = CommerceOrder::where('organization_id', $orgId)
             ->orderBy('created_at', 'desc')
-            ->get();
+            ->paginate(12, ['*'], 'orders_page')
+            ->withQueryString();
+
+        $totalProductsCount = CommerceProduct::where('organization_id', $orgId)->count();
+        $totalOrdersCount = CommerceOrder::where('organization_id', $orgId)->count();
+        $totalRevenue = (float) CommerceOrder::where('organization_id', $orgId)
+            ->where('status', '!=', 'cancelled')
+            ->sum('total_amount');
+        $channelProductCounts = CommerceProduct::where('organization_id', $orgId)
+            ->whereNotNull('channel_id')
+            ->selectRaw('channel_id, COUNT(*) as count')
+            ->groupBy('channel_id')
+            ->pluck('count', 'channel_id')
+            ->toArray();
+        $categories = CommerceProduct::where('organization_id', $orgId)
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->pluck('category')
+            ->values()
+            ->all();
 
         $savedCatalogId = \Illuminate\Support\Facades\Cache::get("org_{$orgId}_meta_catalog_id")
-            ?: ($products->first()?->meta_catalog_id ?: ($activeChannel?->waba_id ?: '4612710129017842'));
-        if ($savedCatalogId === '934553439246885_cat_01' || $savedCatalogId === '2228290221823928' || empty($savedCatalogId)) {
-            $savedCatalogId = '4612710129017842';
-            \Illuminate\Support\Facades\Cache::forever("org_{$orgId}_meta_catalog_id", '4612710129017842');
+            ?: ($products->getCollection()->first()?->meta_catalog_id ?: ($activeChannel?->waba_id ?: ''));
+        if ($savedCatalogId === '934553439246885_cat_01' || $savedCatalogId === '2228290221823928' || $savedCatalogId === '4612710129017842') {
+            $savedCatalogId = '';
         }
         $channelName = $activeChannel?->name ?: 'WhatsApp Store';
         $channelPhone = $activeChannel?->phone_number ?: '';
@@ -74,7 +102,18 @@ class CommerceController extends Controller
             'products' => $products,
             'orders' => $orders,
             'channels' => $channels,
-            'selected_channel_id' => $selectedChannelId ?: ($activeChannel?->id ?: 'all'),
+            'selected_channel_id' => $effectiveChannelId,
+            'stats' => [
+                'total_products' => $totalProductsCount,
+                'total_orders' => $totalOrdersCount,
+                'total_revenue' => $totalRevenue,
+                'channel_product_counts' => $channelProductCounts,
+                'categories' => $categories,
+            ],
+            'filters' => [
+                'search' => $search,
+                'category' => $category,
+            ],
             'catalogMeta' => [
                 'catalog_id' => $savedCatalogId,
                 'catalog_name' => "{$channelName} Meta Catalog",

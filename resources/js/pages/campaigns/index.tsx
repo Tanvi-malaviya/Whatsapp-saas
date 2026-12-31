@@ -103,6 +103,20 @@ interface CampaignsPageProps {
     templates?: TemplateItem[];
     contacts?: ContactItem[];
     recentCampaigns?: CampaignHistoryItem[];
+    campaignsMeta?: {
+        current_page: number;
+        per_page: number;
+        total: number;
+        last_page: number;
+        search: string;
+        status: string;
+    };
+    campaignStats?: {
+        total: number;
+        completed: number;
+        scheduled: number;
+        total_sent: number;
+    };
     activeSegmentName?: string | null;
     channels?: any[];
     autoOpenBroadcast?: boolean;
@@ -129,6 +143,8 @@ export default function CampaignsList({
     templates = [],
     contacts = [],
     recentCampaigns = [],
+    campaignsMeta,
+    campaignStats,
     activeSegmentName,
     autoOpenBroadcast,
     channel,
@@ -147,22 +163,41 @@ export default function CampaignsList({
     const [isConnectPromptOpen, setIsConnectPromptOpen] = useState(false);
 
     const [campaignActionBusy, setCampaignActionBusy] = useState<string | null>(null);
-    const [campaignSearch, setCampaignSearch] = useState('');
-    const [campaignStatusFilter, setCampaignStatusFilter] = useState<'all' | 'completed' | 'scheduled'>('all');
+    const [campaignSearch, setCampaignSearch] = useState(campaignsMeta?.search ?? '');
+    const [campaignStatusFilter, setCampaignStatusFilter] = useState<'all' | 'completed' | 'scheduled'>(
+        (campaignsMeta?.status as 'all' | 'completed' | 'scheduled') || 'all'
+    );
 
     const totalMessagesSent = useMemo(() => {
-        return recentCampaigns.reduce((acc, c) => acc + (c.successCount || 0), 0);
-    }, [recentCampaigns]);
+        return campaignStats?.total_sent ?? recentCampaigns.reduce((acc, c) => acc + (c.successCount || 0), 0);
+    }, [campaignStats, recentCampaigns]);
 
     const completedCampaignsCount = useMemo(() => {
-        return recentCampaigns.filter((c) => c.status === 'completed').length;
-    }, [recentCampaigns]);
+        return campaignStats?.completed ?? recentCampaigns.filter((c) => c.status === 'completed').length;
+    }, [campaignStats, recentCampaigns]);
 
     const scheduledCampaignsCount = useMemo(() => {
-        return recentCampaigns.filter((c) => c.status === 'scheduled' || c.status === 'paused' || c.isPaused).length;
-    }, [recentCampaigns]);
+        return campaignStats?.scheduled ?? recentCampaigns.filter((c) => c.status === 'scheduled' || c.status === 'paused' || c.isPaused).length;
+    }, [campaignStats, recentCampaigns]);
+
+    const totalCampaignsCount = campaignStats?.total ?? recentCampaigns.length;
+
+    const navigateCampaigns = (next: { page?: number; per_page?: number; campaign_search?: string; campaign_status?: string }) => {
+        const params: Record<string, string | number> = {};
+        if (channel?.id && !isAllChannels) params.channel_id = channel.id;
+        const page = next.page ?? campaignsMeta?.current_page ?? 1;
+        const perPage = next.per_page ?? campaignsMeta?.per_page ?? 15;
+        const searchVal = next.campaign_search ?? campaignSearch;
+        const statusVal = next.campaign_status ?? campaignStatusFilter;
+        if (page > 1) params.page = page;
+        if (perPage !== 15) params.per_page = perPage;
+        if (searchVal.trim() !== '') params.campaign_search = searchVal.trim();
+        if (statusVal !== 'all') params.campaign_status = statusVal;
+        router.get('/campaigns', params, { preserveState: true, preserveScroll: true, replace: true });
+    };
 
     const filteredCampaigns = useMemo(() => {
+        if (campaignsMeta) return recentCampaigns;
         return recentCampaigns.filter((camp) => {
             const matchesSearch =
                 camp.name.toLowerCase().includes(campaignSearch.toLowerCase()) ||
@@ -173,7 +208,7 @@ export default function CampaignsList({
             if (campaignStatusFilter === 'scheduled') return camp.status === 'scheduled' || camp.status === 'paused' || camp.isPaused;
             return true;
         });
-    }, [recentCampaigns, campaignSearch, campaignStatusFilter]);
+    }, [campaignsMeta, recentCampaigns, campaignSearch, campaignStatusFilter]);
 
     const [campaignPage, setCampaignPage] = useState(1);
     const [campaignPageSize, setCampaignPageSize] = useState(15);
@@ -183,9 +218,10 @@ export default function CampaignsList({
     }, [campaignSearch, campaignStatusFilter]);
 
     const paginatedCampaigns = useMemo(() => {
+        if (campaignsMeta) return recentCampaigns;
         const start = (campaignPage - 1) * campaignPageSize;
         return filteredCampaigns.slice(start, start + campaignPageSize);
-    }, [filteredCampaigns, campaignPage, campaignPageSize]);
+    }, [campaignsMeta, recentCampaigns, filteredCampaigns, campaignPage, campaignPageSize]);
 
     // Broadcast Modal State
     const [isBroadcastOpen, setIsBroadcastOpen] = useState(false);
@@ -697,7 +733,7 @@ export default function CampaignsList({
                 )}
 
                 {/* Recent Broadcast Campaigns History */}
-                {recentCampaigns.length > 0 && (
+                {totalCampaignsCount > 0 && (
                     <div className="rounded-xl border border-border/70 bg-card overflow-hidden shadow-2xs">
                         {/* Integrated Table Toolbar */}
                         <div className="p-3 sm:px-4 border-b border-border/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-muted/20">
@@ -708,7 +744,7 @@ export default function CampaignsList({
                                         Recent Broadcast Activity
                                     </h2>
                                     <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-primary/10 text-primary">
-                                        {filteredCampaigns.length}
+                                        {campaignsMeta?.total ?? filteredCampaigns.length}
                                     </span>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -724,6 +760,12 @@ export default function CampaignsList({
                                         placeholder="Search campaigns..."
                                         value={campaignSearch}
                                         onChange={(e) => setCampaignSearch(e.target.value)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter' && campaignsMeta) {
+                                                e.preventDefault();
+                                                navigateCampaigns({ page: 1, campaign_search: campaignSearch });
+                                            }
+                                        }}
                                         className="pl-8 h-7.5 text-xs bg-background"
                                     />
                                 </div>
@@ -732,18 +774,24 @@ export default function CampaignsList({
                                 <div className="inline-flex items-center gap-0.5 p-0.5 bg-muted/60 border border-border/60 rounded-lg shrink-0">
                                     <button
                                         type="button"
-                                        onClick={() => setCampaignStatusFilter('all')}
+                                        onClick={() => {
+                                            setCampaignStatusFilter('all');
+                                            if (campaignsMeta) navigateCampaigns({ page: 1, campaign_status: 'all' });
+                                        }}
                                         className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
                                             campaignStatusFilter === 'all'
                                                 ? 'bg-background text-foreground shadow-2xs'
                                                 : 'text-muted-foreground hover:text-foreground'
                                         }`}
                                     >
-                                        All ({recentCampaigns.length})
+                                        All ({totalCampaignsCount})
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => setCampaignStatusFilter('completed')}
+                                        onClick={() => {
+                                            setCampaignStatusFilter('completed');
+                                            if (campaignsMeta) navigateCampaigns({ page: 1, campaign_status: 'completed' });
+                                        }}
                                         className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
                                             campaignStatusFilter === 'completed'
                                                 ? 'bg-background text-emerald-600 dark:text-emerald-400 shadow-2xs'
@@ -755,7 +803,10 @@ export default function CampaignsList({
                                     {scheduledCampaignsCount > 0 && (
                                         <button
                                             type="button"
-                                            onClick={() => setCampaignStatusFilter('scheduled')}
+                                            onClick={() => {
+                                                setCampaignStatusFilter('scheduled');
+                                                if (campaignsMeta) navigateCampaigns({ page: 1, campaign_status: 'scheduled' });
+                                            }}
                                             className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
                                                 campaignStatusFilter === 'scheduled'
                                                     ? 'bg-background text-amber-600 shadow-2xs'
@@ -975,16 +1026,24 @@ export default function CampaignsList({
                                 </table>
                             </div>
                             <DataTablePagination
-                                currentPage={campaignPage}
-                                pageSize={campaignPageSize}
-                                totalItems={filteredCampaigns.length}
+                                currentPage={campaignsMeta?.current_page ?? campaignPage}
+                                pageSize={campaignsMeta?.per_page ?? campaignPageSize}
+                                totalItems={campaignsMeta?.total ?? filteredCampaigns.length}
                                 onPageChange={(p) => {
-                                    setCampaignPage(p);
+                                    if (campaignsMeta) {
+                                        navigateCampaigns({ page: p });
+                                    } else {
+                                        setCampaignPage(p);
+                                    }
                                     window.scrollTo({ top: 0, behavior: 'smooth' });
                                 }}
                                 onPageSizeChange={(newSize) => {
-                                    setCampaignPageSize(newSize);
-                                    setCampaignPage(1);
+                                    if (campaignsMeta) {
+                                        navigateCampaigns({ page: 1, per_page: newSize });
+                                    } else {
+                                        setCampaignPageSize(newSize);
+                                        setCampaignPage(1);
+                                    }
                                 }}
                                 pageSizeOptions={[10, 15, 30, 50]}
                                 itemLabel="campaigns"

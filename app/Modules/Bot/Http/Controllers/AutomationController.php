@@ -84,8 +84,9 @@ class AutomationController extends Controller
             ->get(['id', 'name', 'phone_number', 'is_default']);
 
         $selectedChannelId = (string) ($request->query('channel_id') ?: ($channels->first()?->id ?? ''));
+        $selectedChannel = $channels->firstWhere('id', $selectedChannelId);
         $channelSettings = $selectedChannelId ? ($org->metadata['ai_agent_channels'][$selectedChannelId] ?? null) : null;
-        $settings = $channelSettings ?? ($org->metadata['ai_agent'] ?? []);
+        $settings = $channelSettings ?? (($selectedChannel?->is_default || empty($org->metadata['ai_agent_channels'])) ? ($org->metadata['ai_agent'] ?? []) : []);
         $docs = $this->documents();
 
         return Inertia::render('bot/ai-agent', [

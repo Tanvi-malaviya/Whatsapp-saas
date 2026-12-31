@@ -53,7 +53,7 @@ class InboxController extends Controller
         }
     }
 
-    protected function getRealThreads($org): array
+    protected function getRealThreads($org, int $limit = 25): array
     {
         $this->drainPendingWebhooks($org);
 
@@ -62,17 +62,25 @@ class InboxController extends Controller
             ->get();
         $activePhoneIds = $channels->pluck('phone_number_id')->filter()->values()->all();
 
-        $conversations = Conversation::where('organization_id', $org->id)
+        $limit = max(10, min(500, $limit));
+
+        $baseQuery = Conversation::where('organization_id', $org->id)
             ->when(
                 ! empty($activePhoneIds),
                 fn ($q) => $q->whereIn('channel_phone_number_id', $activePhoneIds),
                 fn ($q) => $q->whereRaw('1 = 0')
-            )
+            );
+
+        $totalThreads = (clone $baseQuery)->count();
+
+        $conversations = (clone $baseQuery)
+            ->orderByRaw("CASE WHEN unread_count > 0 THEN 2 WHEN (SELECT direction FROM messages WHERE messages.conversation_id = conversations.id ORDER BY created_at DESC, id DESC LIMIT 1) = 'inbound' THEN 1 ELSE 0 END DESC")
+            ->orderByDesc('last_message_at')
+            ->take($limit)
             ->with(['messages' => fn ($q) => $q->orderBy('created_at', 'asc')])
-            ->orderBy('last_message_at', 'desc')
             ->get();
 
-        return $conversations->map(function ($c) use ($channels) {
+        $threads = $conversations->map(function ($c) use ($channels) {
             $lastMsg = $c->messages->last();
             $windowMinutes = $c->window_expires_at ? max(0, (int) now()->diffInMinutes($c->window_expires_at, false)) : 0;
             $channelObj = $channels->firstWhere('phone_number_id', $c->channel_phone_number_id) ?? $channels->first();
@@ -93,7 +101,6 @@ class InboxController extends Controller
                 'stage' => $c->pipeline_stage ?: 'New',
                 'label' => $c->label ?: 'Prospect',
                 'status' => $c->status,
-                '_sortTs' => $c->last_message_at?->getTimestamp() ?? 0,
                 'messages' => $c->messages->map(fn ($m) => [
                     'id' => (string) $m->id,
                     'sender' => $m->direction === 'inbound' ? 'contact' : ($m->sender_type === 'bot' ? 'bot' : 'agent'),
@@ -104,29 +111,31 @@ class InboxController extends Controller
                     'attachment' => ! empty($m->metadata['media_path']) ? ['name' => $m->metadata['filename'] ?? 'Attachment', 'type' => $m->type === 'image' ? 'image' : 'document', 'url' => '/inbox/messages/'.$m->id.'/attachment'] : null,
                 ])->values()->all(),
             ];
-        })->sort(function (array $a, array $b) {
-            $priorityA = (($a['unread'] ?? 0) > 0 ? 2 : 0) + (($a['lastMessageDirection'] ?? null) === 'inbound' ? 1 : 0);
-            $priorityB = (($b['unread'] ?? 0) > 0 ? 2 : 0) + (($b['lastMessageDirection'] ?? null) === 'inbound' ? 1 : 0);
-            if ($priorityA !== $priorityB) {
-                return $priorityB <=> $priorityA;
-            }
-            return ($b['_sortTs'] ?? 0) <=> ($a['_sortTs'] ?? 0);
-        })->map(function (array $t) {
-            unset($t['_sortTs']);
-            return $t;
         })->values()->all();
+
+        return [
+            'threads' => $threads,
+            'pagination' => [
+                'loaded' => count($threads),
+                'total' => $totalThreads,
+                'hasMore' => count($threads) < $totalThreads,
+                'perPage' => 25,
+            ],
+        ];
     }
 
     public function index(Request $request): Response
     {
         $org = $this->resolveOrg($request);
-        $realThreads = $this->getRealThreads($org);
+        $limit = max(25, min(200, (int) $request->query('limit', 25)));
+        $result = $this->getRealThreads($org, $limit);
         $channels = WhatsAppChannel::where('organization_id', $org->id)->get();
         $channel = $channels->where('is_default', true)->first() ?? $channels->first();
         $metaTemplates = $channel ? app(CampaignController::class)->getMetaTemplates($channel) : [];
 
         return Inertia::render('inbox/index', [
-            'initialThreads' => $realThreads,
+            'initialThreads' => $result['threads'],
+            'threadsPagination' => $result['pagination'],
             'channels' => $channels,
             'metaTemplates' => $metaTemplates,
             'members' => $org->users()->get(['users.id', 'name']),
@@ -136,11 +145,13 @@ class InboxController extends Controller
     public function sync(Request $request): JsonResponse
     {
         $org = $this->resolveOrg($request);
-        $realThreads = $this->getRealThreads($org);
+        $limit = max(25, min(500, (int) $request->query('limit', 25)));
+        $result = $this->getRealThreads($org, $limit);
 
         return response()->json([
             'success' => true,
-            'threads' => $realThreads,
+            'threads' => $result['threads'],
+            'pagination' => $result['pagination'],
         ]);
     }
 
@@ -365,7 +376,8 @@ class InboxController extends Controller
         $conversations = Conversation::where('organization_id', $org->id)
             ->with(['messages' => fn ($q) => $q->orderBy('created_at', 'asc')])
             ->orderByDesc('updated_at')
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
         $defaultChannel = WhatsAppChannel::where('organization_id', $org->id)
             ->where('status', 'connected')

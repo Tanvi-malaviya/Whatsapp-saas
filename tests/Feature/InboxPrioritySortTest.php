@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Foundation\Models\Organization;
 use App\Modules\Messaging\Models\Conversation;
 use App\Modules\Messaging\Models\Message;
+use App\Modules\MetaConnection\Models\WhatsAppChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -25,9 +26,21 @@ class InboxPrioritySortTest extends TestCase
         $user->organizations()->attach($org->id, ['role' => 'Owner']);
         $user->update(['current_organization_id' => $org->id]);
 
+        WhatsAppChannel::create([
+            'organization_id' => $org->id,
+            'name' => 'Main Line',
+            'phone_number' => '+919898000001',
+            'phone_number_id' => 'pn_101',
+            'waba_id' => 'waba_101',
+            'access_token' => 'test_token',
+            'status' => 'connected',
+            'is_default' => true,
+        ]);
+
         // 1. Newest outbound-only conversation (read)
         $outboundConv = Conversation::create([
             'organization_id' => $org->id,
+            'channel_phone_number_id' => 'pn_101',
             'contact_phone' => '+919999900001',
             'contact_name' => 'Outbound Only',
             'status' => 'open',
@@ -47,6 +60,7 @@ class InboxPrioritySortTest extends TestCase
         // 2. Older conversation where customer replied (read, awaiting agent reply)
         $repliedReadConv = Conversation::create([
             'organization_id' => $org->id,
+            'channel_phone_number_id' => 'pn_101',
             'contact_phone' => '+919999900002',
             'contact_name' => 'Replied Read',
             'status' => 'open',
@@ -66,6 +80,7 @@ class InboxPrioritySortTest extends TestCase
         // 3. Oldest conversation with unread inbound reply
         $unreadConv = Conversation::create([
             'organization_id' => $org->id,
+            'channel_phone_number_id' => 'pn_101',
             'contact_phone' => '+919999900003',
             'contact_name' => 'Unread Reply',
             'status' => 'open',
@@ -90,5 +105,7 @@ class InboxPrioritySortTest extends TestCase
         $this->assertEquals('Unread Reply', $threads[0]['contactName']);
         $this->assertEquals('Replied Read', $threads[1]['contactName']);
         $this->assertEquals('Outbound Only', $threads[2]['contactName']);
+        $this->assertEquals(3, $resp->json('pagination.total'));
+        $this->assertFalse($resp->json('pagination.hasMore'));
     }
 }

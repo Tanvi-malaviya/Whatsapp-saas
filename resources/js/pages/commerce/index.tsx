@@ -68,11 +68,33 @@ type Order = {
     created_at: string;
 };
 
+type Paginator<T> = {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+};
+
 type Props = {
-    products: Product[];
-    orders: Order[];
+    products: Paginator<Product> | Product[];
+    orders: Paginator<Order> | Order[];
     channels: Array<{ id: string; name: string; phone_number: string; is_default: boolean }>;
     selected_channel_id?: string;
+    stats?: {
+        total_products: number;
+        total_orders: number;
+        total_revenue: number;
+        channel_product_counts: Record<string, number>;
+        categories: string[];
+    };
+    filters?: {
+        search: string;
+        category: string;
+    };
     catalogMeta: {
         catalog_id: string;
         catalog_name: string;
@@ -88,19 +110,26 @@ type Props = {
 };
 
 export default function CommerceIndex({
-    products = [],
-    orders = [],
+    products: rawProducts,
+    orders: rawOrders,
     channels = [],
     selected_channel_id = 'all',
+    stats,
+    filters,
     catalogMeta,
 }: Props) {
-    const [searchQuery, setSearchQuery] = useState('');
+    const productsPaginator = Array.isArray(rawProducts) ? null : rawProducts;
+    const ordersPaginator = Array.isArray(rawOrders) ? null : rawOrders;
+    const products = Array.isArray(rawProducts) ? rawProducts : (rawProducts?.data ?? []);
+    const orders = Array.isArray(rawOrders) ? rawOrders : (rawOrders?.data ?? []);
+
+    const [searchQuery, setSearchQuery] = useState(filters?.search ?? '');
     const [activeTab, setActiveTab] = useState('products');
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [importFile, setImportFile] = useState<File | null>(null);
     const [isImporting, setIsImporting] = useState(false);
-    const [categoryFilter, setCategoryFilter] = useState('ALL');
-    const [channelFilter, setChannelFilter] = useState('ALL');
+    const [categoryFilter, setCategoryFilter] = useState(filters?.category ?? 'ALL');
+    const [channelFilter, setChannelFilter] = useState(selected_channel_id === 'all' ? 'ALL' : selected_channel_id);
     const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
@@ -396,9 +425,10 @@ export default function CommerceIndex({
         return matchesSearch && matchesCategory && matchesChannel;
     });
 
-    const categories = ['ALL', ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))];
-
-    const totalRevenue = orders
+    const categories = ['ALL', ...(stats?.categories ?? Array.from(new Set(products.map((p) => p.category).filter(Boolean))))];
+    const totalProductsCount = stats?.total_products ?? products.length;
+    const totalOrdersCount = stats?.total_orders ?? orders.length;
+    const totalRevenue = stats?.total_revenue ?? orders
         .filter((o) => o.status !== 'cancelled')
         .reduce((sum, o) => sum + Number(o.total_amount), 0);
 
@@ -547,7 +577,7 @@ export default function CommerceIndex({
                     <div className="rounded-xl border border-border/80 bg-card p-3 sm:p-3.5 shadow-2xs flex items-center justify-between gap-2 min-w-0">
                         <div className="min-w-0">
                             <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block truncate">Products</span>
-                            <div className="text-base sm:text-lg font-bold text-foreground leading-tight mt-0.5">{products.length}</div>
+                            <div className="text-base sm:text-lg font-bold text-foreground leading-tight mt-0.5">{totalProductsCount}</div>
                         </div>
                         <span className="text-[10px] text-primary font-medium flex items-center gap-0.5 bg-primary/10 px-2 py-0.5 rounded-md shrink-0">
                             <Check className="size-2.5" /> Live in Meta
@@ -557,7 +587,7 @@ export default function CommerceIndex({
                     <div className="rounded-xl border border-border/80 bg-card p-3 sm:p-3.5 shadow-2xs flex items-center justify-between gap-2 min-w-0">
                         <div className="min-w-0">
                             <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block truncate">WhatsApp Orders</span>
-                            <div className="text-base sm:text-lg font-bold text-foreground leading-tight mt-0.5">{orders.length}</div>
+                            <div className="text-base sm:text-lg font-bold text-foreground leading-tight mt-0.5">{totalOrdersCount}</div>
                         </div>
                         <span className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded-md shrink-0 font-medium">Direct Carts</span>
                     </div>
@@ -595,11 +625,11 @@ export default function CommerceIndex({
                         <TabsList className="grid grid-cols-2 sm:flex sm:flex-row w-full sm:w-auto p-1 border border-border/70 rounded-xl h-auto gap-1 bg-muted/60 justify-start">
                             <TabsTrigger value="products" className="w-full sm:w-auto justify-center text-xs font-semibold px-2.5 sm:px-3 py-2 sm:py-1.5 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg transition-all">
                                 <Package className="size-3.5 mr-1.5 shrink-0" />
-                                <span>Products ({products.length})</span>
+                                <span>Products ({totalProductsCount})</span>
                             </TabsTrigger>
                             <TabsTrigger value="orders" className="w-full sm:w-auto justify-center text-xs font-semibold px-2.5 sm:px-3 py-2 sm:py-1.5 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg transition-all">
                                 <ShoppingBag className="size-3.5 mr-1.5 shrink-0" />
-                                <span>Orders ({orders.length})</span>
+                                <span>Orders ({totalOrdersCount})</span>
                             </TabsTrigger>
                             <TabsTrigger value="preview" className="w-full sm:w-auto justify-center text-xs font-semibold px-2.5 sm:px-3 py-2 sm:py-1.5 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg transition-all">
                                 <Smartphone className="size-3.5 mr-1.5 text-primary shrink-0" />
@@ -650,22 +680,28 @@ export default function CommerceIndex({
                                 <span className="text-[10px] text-muted-foreground font-bold tracking-wider uppercase shrink-0">Store Catalog:</span>
                                 <button
                                     type="button"
-                                    onClick={() => setChannelFilter('ALL')}
+                                    onClick={() => {
+                                        setChannelFilter('ALL');
+                                        router.get('/commerce', { channel_id: 'all' }, { preserveState: true, preserveScroll: true });
+                                    }}
                                     className={`px-2 py-0.5 text-[11px] rounded-md font-medium transition-all shrink-0 ${
                                         channelFilter === 'ALL'
                                             ? 'bg-primary text-primary-foreground font-semibold shadow-2xs'
                                             : 'bg-muted/60 text-muted-foreground hover:bg-muted border border-border/40'
                                     }`}
                                 >
-                                    🌐 All Numbers ({products.length})
+                                    🌐 All Numbers ({totalProductsCount})
                                 </button>
                                 {channels.map((ch) => {
-                                    const count = products.filter((p) => p.channel_id === ch.id).length;
+                                    const count = stats?.channel_product_counts?.[ch.id] ?? products.filter((p) => p.channel_id === ch.id).length;
                                     return (
                                         <button
                                             key={ch.id}
                                             type="button"
-                                            onClick={() => setChannelFilter(ch.id)}
+                                            onClick={() => {
+                                                setChannelFilter(ch.id);
+                                                router.get('/commerce', { channel_id: ch.id }, { preserveState: true, preserveScroll: true });
+                                            }}
                                             className={`px-2 py-0.5 text-[11px] rounded-md font-medium transition-all flex items-center gap-1 shrink-0 ${
                                                 channelFilter === ch.id
                                                     ? 'bg-primary text-primary-foreground font-semibold shadow-2xs'
@@ -958,6 +994,36 @@ export default function CommerceIndex({
                                 ))}
                             </div>
                         )}
+
+                        {productsPaginator && productsPaginator.last_page > 1 && (
+                            <div className="flex items-center justify-between pt-2 border-t border-border/60 text-xs text-muted-foreground">
+                                <span>
+                                    Showing {productsPaginator.from ?? 0}–{productsPaginator.to ?? 0} of {productsPaginator.total} products
+                                </span>
+                                <div className="flex items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={!productsPaginator.prev_page_url}
+                                        onClick={() => productsPaginator.prev_page_url && router.get(productsPaginator.prev_page_url, {}, { preserveState: true, preserveScroll: true })}
+                                        className="h-7 text-xs"
+                                    >
+                                        Previous
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={!productsPaginator.next_page_url}
+                                        onClick={() => productsPaginator.next_page_url && router.get(productsPaginator.next_page_url, {}, { preserveState: true, preserveScroll: true })}
+                                        className="h-7 text-xs"
+                                    >
+                                        Next
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
                     </TabsContent>
 
                     {/* ================= TAB 2: ORDERS ================= */}
@@ -1078,6 +1144,36 @@ export default function CommerceIndex({
                                 </div>
                             </CardContent>
                         </Card>
+
+                        {ordersPaginator && ordersPaginator.last_page > 1 && (
+                            <div className="flex items-center justify-between pt-2 border-t border-border/60 text-xs text-muted-foreground">
+                                <span>
+                                    Showing {ordersPaginator.from ?? 0}–{ordersPaginator.to ?? 0} of {ordersPaginator.total} orders
+                                </span>
+                                <div className="flex items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={!ordersPaginator.prev_page_url}
+                                        onClick={() => ordersPaginator.prev_page_url && router.get(ordersPaginator.prev_page_url, {}, { preserveState: true, preserveScroll: true })}
+                                        className="h-7 text-xs"
+                                    >
+                                        Previous
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={!ordersPaginator.next_page_url}
+                                        onClick={() => ordersPaginator.next_page_url && router.get(ordersPaginator.next_page_url, {}, { preserveState: true, preserveScroll: true })}
+                                        className="h-7 text-xs"
+                                    >
+                                        Next
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
                     </TabsContent>
 
                     {/* ================= TAB 3: CHAT STORE PREVIEW ================= */}

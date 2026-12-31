@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { useState, useRef, useEffect } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import {
     Sparkles,
     Bot,
@@ -68,6 +68,19 @@ export default function AIAgent({
     const [toastMessage, setToastMessage] = useState<string | null>(null);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        setHasSaved(hasSavedData);
+        setAgentEnabled(settings.enabled ?? false);
+        setProvider(settings.provider ?? 'openai');
+        setCustomerApiKey(settings.api_key ?? '');
+        setModel(settings.model ?? 'gpt-4o-mini');
+        setPrimaryLanguage(settings.language ?? 'multilingual');
+        setSystemPrompt(settings.system_prompt ?? 'Help our customers using the uploaded business documents. Offer human support if information is missing.');
+        setTemperature(String(settings.temperature ?? '0.4'));
+        setDocs(initialDocs);
+        setChatHistory([]);
+    }, [selectedChannelId, settings, hasSavedData, initialDocs]);
 
     const showToast = (msg: string) => {
         setToastMessage(msg);
@@ -178,7 +191,13 @@ export default function AIAgent({
                             <select
                                 aria-label="Select WhatsApp number"
                                 value={selectedChannelId}
-                                onChange={(e) => router.get('/ai-agent', { channel_id: e.target.value }, { preserveState: false })}
+                                onChange={(e) =>
+                                    router.get(
+                                        '/ai-agent',
+                                        { channel_id: e.target.value },
+                                        { preserveState: false, preserveScroll: true }
+                                    )
+                                }
                                 className="h-9 rounded-lg border border-border/80 bg-card px-2.5 text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
                             >
                                 {channels.map((ch) => (

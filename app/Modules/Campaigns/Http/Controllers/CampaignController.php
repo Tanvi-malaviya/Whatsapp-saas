@@ -204,23 +204,54 @@ class CampaignController extends Controller
             ->values()
             ->all();
 
-        // Fetch recent broadcast campaigns filtered by the selected channel
-        $recentCampaignsQuery = BroadcastCampaign::where('organization_id', $org->id);
+        // Fetch recent broadcast campaigns filtered by the selected channel (server-side paginated)
+        $recentCampaignsBaseQuery = BroadcastCampaign::where('organization_id', $org->id);
 
         if (! $isAllChannels && $channel) {
             if ($channel->is_default) {
-                $recentCampaignsQuery->where(function ($q) use ($channel) {
+                $recentCampaignsBaseQuery->where(function ($q) use ($channel) {
                     $q->where('channel_id', $channel->id)->orWhereNull('channel_id');
                 });
             } else {
-                $recentCampaignsQuery->where('channel_id', $channel->id);
+                $recentCampaignsBaseQuery->where('channel_id', $channel->id);
             }
         }
 
-        $recentCampaigns = $recentCampaignsQuery
+        $campaignStats = [
+            'total' => (clone $recentCampaignsBaseQuery)->count(),
+            'completed' => (clone $recentCampaignsBaseQuery)->where('status', 'completed')->count(),
+            'scheduled' => (clone $recentCampaignsBaseQuery)->where(function ($q) {
+                $q->whereIn('status', ['scheduled', 'paused'])->orWhere('is_paused', true);
+            })->count(),
+            'total_sent' => (int) (clone $recentCampaignsBaseQuery)->sum('success_count'),
+        ];
+
+        $campaignSearch = trim((string) $request->query('campaign_search', ''));
+        $campaignStatus = trim((string) $request->query('campaign_status', 'all'));
+        $perPage = min(50, max(10, (int) $request->query('per_page', 15)));
+
+        $recentCampaignsQuery = clone $recentCampaignsBaseQuery;
+        if ($campaignSearch !== '') {
+            $recentCampaignsQuery->where(function ($q) use ($campaignSearch) {
+                $q->where('name', 'like', "%{$campaignSearch}%")
+                    ->orWhere('template_name', 'like', "%{$campaignSearch}%")
+                    ->orWhere('category', 'like', "%{$campaignSearch}%");
+            });
+        }
+        if ($campaignStatus === 'completed') {
+            $recentCampaignsQuery->where('status', 'completed');
+        } elseif ($campaignStatus === 'scheduled') {
+            $recentCampaignsQuery->where(function ($q) {
+                $q->whereIn('status', ['scheduled', 'paused'])->orWhere('is_paused', true);
+            });
+        }
+
+        $campaignsPaginator = $recentCampaignsQuery
             ->orderByDesc('created_at')
-            ->take(50)
-            ->get()
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $recentCampaigns = $campaignsPaginator->getCollection()
             ->map(function ($c) {
                 $total = (int) $c->recipients_count;
                 $failed = (int) $c->failed_count;
@@ -247,6 +278,15 @@ class CampaignController extends Controller
             })
             ->values()
             ->all();
+
+        $campaignsMeta = [
+            'current_page' => $campaignsPaginator->currentPage(),
+            'per_page' => $campaignsPaginator->perPage(),
+            'total' => $campaignsPaginator->total(),
+            'last_page' => $campaignsPaginator->lastPage(),
+            'search' => $campaignSearch,
+            'status' => $campaignStatus,
+        ];
 
         $activeSegmentName = $request->query('segment_name');
         if (! $activeSegmentName && $request->filled('segment_id') && isset($segment)) {
@@ -276,6 +316,8 @@ class CampaignController extends Controller
             'templates' => $templates,
             'contacts' => $contacts,
             'recentCampaigns' => $recentCampaigns,
+            'campaignsMeta' => $campaignsMeta,
+            'campaignStats' => $campaignStats,
             'activeSegmentName' => $activeSegmentName,
             'autoOpenBroadcast' => $request->boolean('open_broadcast', false),
             'wallet' => $walletBalances,

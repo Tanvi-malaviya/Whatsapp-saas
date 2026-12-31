@@ -117,12 +117,22 @@ type ChatThread = {
 
 interface TeamInboxProps {
     initialThreads?: any[];
+    threadsPagination?: {
+        loaded: number;
+        total: number;
+        hasMore: boolean;
+        perPage: number;
+    };
     channels?: any[];
     metaTemplates?: any[];
     members?: any[];
 }
 
-export default function TeamInbox({ initialThreads = [], channels = [], metaTemplates: initialTemplates = [], members = [] }: TeamInboxProps) {
+export default function TeamInbox({ initialThreads = [], threadsPagination, channels = [], metaTemplates: initialTemplates = [], members = [] }: TeamInboxProps) {
+    const [loadedLimit, setLoadedLimit] = useState<number>(threadsPagination?.loaded || initialThreads.length || 25);
+    const [hasMoreThreads, setHasMoreThreads] = useState<boolean>(threadsPagination?.hasMore ?? false);
+    const [totalThreadsCount, setTotalThreadsCount] = useState<number>(threadsPagination?.total ?? initialThreads.length);
+    const [loadingMoreThreads, setLoadingMoreThreads] = useState<boolean>(false);
     const [metaTemplates, setMetaTemplates] = useState(initialTemplates);
     const [directTemplates, setDirectTemplates] = useState(initialTemplates);
     const [newValues, setNewValues] = useState<TemplateValues>({ parameters: [] });
@@ -359,12 +369,16 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
     useEffect(() => {
         const interval = setInterval(async () => {
             try {
-                const res = await fetch('/inbox/sync', {
+                const res = await fetch(`/inbox/sync?limit=${loadedLimit}`, {
                     headers: { 'Accept': 'application/json' }
                 });
                 const data = await res.json();
                 if (data.success && Array.isArray(data.threads)) {
                     setThreads(data.threads || []);
+                    if (data.pagination) {
+                        setHasMoreThreads(Boolean(data.pagination.hasMore));
+                        setTotalThreadsCount(Number(data.pagination.total ?? data.threads.length));
+                    }
 
                     setSelectedThread((prev) => {
                         // If user has not selected a thread (e.g. viewing thread list on mobile), DO NOT force-open any chat!
@@ -390,7 +404,31 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
         }, 4000);
 
         return () => clearInterval(interval);
-    }, []);
+    }, [loadedLimit]);
+
+    const loadMoreThreads = async () => {
+        if (loadingMoreThreads || !hasMoreThreads) return;
+        const nextLimit = loadedLimit + 25;
+        setLoadingMoreThreads(true);
+        try {
+            const res = await fetch(`/inbox/sync?limit=${nextLimit}`, {
+                headers: { 'Accept': 'application/json' },
+            });
+            const data = await res.json();
+            if (data.success && Array.isArray(data.threads)) {
+                setThreads(data.threads);
+                setLoadedLimit(nextLimit);
+                if (data.pagination) {
+                    setHasMoreThreads(Boolean(data.pagination.hasMore));
+                    setTotalThreadsCount(Number(data.pagination.total ?? data.threads.length));
+                }
+            }
+        } catch {
+            // Ignore transient load-more errors
+        } finally {
+            setLoadingMoreThreads(false);
+        }
+    };
 
     const handleOpenEditContact = () => {
         if (!selectedThread) return;
@@ -1196,7 +1234,15 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                     </div>
 
                     {/* Chat Item List */}
-                    <div className="flex-1 overflow-y-auto divide-y divide-border/50">
+                    <div
+                        className="flex-1 overflow-y-auto divide-y divide-border/50"
+                        onScroll={(e) => {
+                            const el = e.currentTarget;
+                            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80) {
+                                void loadMoreThreads();
+                            }
+                        }}
+                    >
                         {filteredThreads.length === 0 ? (
                             <div className="flex flex-col items-center justify-center h-64 p-6 text-center">
                                 <div className="size-12 rounded-full bg-muted/60 flex items-center justify-center text-muted-foreground mb-3">
@@ -1300,6 +1346,20 @@ export default function TeamInbox({ initialThreads = [], channels = [], metaTemp
                                     </div>
                                 );
                             }))}
+                        {hasMoreThreads && (
+                            <div className="p-3 text-center">
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={loadingMoreThreads}
+                                    onClick={() => void loadMoreThreads()}
+                                    className="h-7 text-[11px] text-muted-foreground hover:text-foreground"
+                                >
+                                    {loadingMoreThreads ? 'Loading more chats...' : `Load more (${threads.length} of ${totalThreadsCount})`}
+                                </Button>
+                            </div>
+                        )}
                     </div>
 
                     {/* Bottom Status Bar */}
