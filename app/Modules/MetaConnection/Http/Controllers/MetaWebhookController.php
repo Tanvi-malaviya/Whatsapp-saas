@@ -189,11 +189,39 @@ class MetaWebhookController extends Controller
             }
         }
         if ($org->isSubscriptionActive() && $conversation->is_opted_in && $conversation->isWindowOpen() && ! $conversation->assigned_user_id && $type !== 'order') {
-            $reply = app(AutomationService::class)->reply($org, $conversation, $text, $first);
+            try {
+                $reply = app(AutomationService::class)->reply($org, $conversation, $text, $first);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Automation/AI reply failed for incoming message.', [
+                    'organization_id' => $org->id,
+                    'channel_id' => $channel->id,
+                    'conversation_id' => $conversation->id,
+                    'error' => $e->getMessage(),
+                ]);
+                $reply = null;
+            }
             if ($reply) {
-                $out = Message::create(['organization_id' => $org->id, 'conversation_id' => $conversation->id,
-                    'direction' => 'outbound', 'sender_type' => 'bot', 'type' => 'text', 'content' => $reply, 'status' => 'queued']);
-                \App\Jobs\SendWhatsAppMessage::dispatch($out->id, ['to' => preg_replace('/\D/', '', $phone), 'type' => 'text', 'text' => ['body' => $reply]]);
+                $out = Message::create([
+                    'organization_id' => $org->id,
+                    'conversation_id' => $conversation->id,
+                    'direction' => 'outbound',
+                    'sender_type' => 'bot',
+                    'type' => 'text',
+                    'content' => $reply,
+                    'status' => 'queued',
+                ]);
+                $outPayload = ['to' => preg_replace('/\D/', '', $phone), 'type' => 'text', 'text' => ['body' => $reply]];
+                try {
+                    $sentWamid = app(MetaApi::class)->send($channel, $outPayload);
+                    $out->update(['wamid' => $sentWamid, 'status' => 'sent']);
+                } catch (\Throwable $sendEx) {
+                    \Illuminate\Support\Facades\Log::warning('Immediate bot/AI reply send failed, queuing retry.', [
+                        'message_id' => $out->id,
+                        'channel_id' => $channel->id,
+                        'error' => $sendEx->getMessage(),
+                    ]);
+                    \App\Jobs\SendWhatsAppMessage::dispatch($out->id, $outPayload);
+                }
             }
         }
     }

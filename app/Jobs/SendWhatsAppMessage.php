@@ -25,7 +25,10 @@ class SendWhatsAppMessage implements ShouldQueue
         TenantContext::set($org);
         try {
             $conversation = $message->conversation;
-            $channel = WhatsAppChannel::where('phone_number_id', $conversation->channel_phone_number_id)->firstOrFail();
+            $channel = WhatsAppChannel::withoutGlobalScopes()
+                ->where('organization_id', $org->id)
+                ->where('phone_number_id', $conversation->channel_phone_number_id)
+                ->firstOrFail();
             if (($this->payload['type'] ?? '') !== 'template' && ! $conversation->isWindowOpen()) { $message->update(['status' => 'failed']); return; }
             $id = $api->send($channel, $this->payload);
             $message->update(['wamid' => $id, 'status' => 'sent']);
