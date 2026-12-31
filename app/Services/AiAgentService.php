@@ -44,7 +44,7 @@ class AiAgentService
                 'anthropic' => $this->requestAnthropic($model, $input, $instructions, $temperature, $token),
                 'gemini' => $this->requestGemini($model, $input, $instructions, $temperature, $token),
                 'groq' => $this->requestOpenAiCompatible('https://api.groq.com/openai/v1/chat/completions', 'Groq', $model ?: 'llama-3.3-70b-versatile', $input, $instructions, $temperature, $token),
-                default => $this->requestOpenAiCompatible('https://api.openai.com/v1/chat/completions', 'OpenAI', $model ?: 'gpt-4o-mini', $input, $instructions, $temperature, $token),
+                default => $this->requestOpenAiCompatible('https://api.openai.com/v1/chat/completions', 'OpenAI', $model ?: 'gpt-6.2-sol', $input, $instructions, $temperature, $token),
             };
         } catch (ConnectionException $e) {
             throw ValidationException::withMessages([
@@ -105,7 +105,7 @@ class AiAgentService
             'anthropic-version' => '2023-06-01',
             'content-type' => 'application/json',
         ])->timeout(45)->post('https://api.anthropic.com/v1/messages', [
-            'model' => $model ?: 'claude-3-5-sonnet-20241022',
+            'model' => $model ?: 'claude-sonnet-5-6',
             'system' => $instructions,
             'messages' => $messages,
             'max_tokens' => 1200,
@@ -127,7 +127,7 @@ class AiAgentService
 
     private function requestGemini(string $model, array $input, string $instructions, float $temperature, string $token): string
     {
-        $modelId = $model ?: 'gemini-2.5-flash';
+        $modelId = $model ?: 'gemini-3.8-flash';
         $contents = [];
         foreach ($input as $msg) {
             $role = in_array($msg['role'] ?? '', ['assistant', 'ai', 'model']) ? 'model' : 'user';
@@ -183,7 +183,7 @@ class AiAgentService
                 'anthropic-version' => '2023-06-01',
                 'content-type' => 'application/json',
             ])->timeout(60)->post('https://api.anthropic.com/v1/messages', [
-                'model' => $model ?: 'claude-3-5-sonnet-20241022',
+                'model' => $model ?: 'claude-sonnet-5-6',
                 'max_tokens' => 4096,
                 'messages' => [[
                     'role' => 'user',
@@ -207,7 +207,7 @@ class AiAgentService
         }
 
         if ($provider === 'gemini') {
-            $modelId = $model ?: 'gemini-2.5-flash';
+            $modelId = $model ?: 'gemini-3.8-flash';
             $response = Http::timeout(60)->post(
                 "https://generativelanguage.googleapis.com/v1beta/models/{$modelId}:generateContent?key=" . urlencode($token),
                 [
@@ -228,7 +228,7 @@ class AiAgentService
 
         // OpenAI chat/responses fallback
         $response = Http::withToken($token)->timeout(60)->post('https://api.openai.com/v1/responses', [
-            'model' => $model ?: 'gpt-4o-mini',
+            'model' => $model ?: 'gpt-6.2-sol',
             'input' => [[
                 'role' => 'user',
                 'content' => [
@@ -251,10 +251,10 @@ class AiAgentService
         $provider = $settings['provider'] ?? 'openai';
         $customerKey = $settings['api_key'] ?? null;
         $model = $settings['model'] ?? match ($provider) {
-            'anthropic' => 'claude-sonnet-4-20250514',
-            'gemini' => 'gemini-2.5-flash',
+            'anthropic' => 'claude-sonnet-5-6',
+            'gemini' => 'gemini-3.8-flash',
             'groq' => 'llama-3.3-70b-versatile',
-            default => 'gpt-4.1-mini',
+            default => 'gpt-6.2-sol',
         };
 
         $words = preg_split('/\W+/u', mb_strtolower($question), -1, PREG_SPLIT_NO_EMPTY);

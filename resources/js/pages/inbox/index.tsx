@@ -1151,7 +1151,15 @@ export default function TeamInbox({ initialThreads = [], threadsPagination, chan
                             <div className="flex items-center gap-2">
                                 <h2 className="text-base font-bold text-foreground">Chats</h2>
                                 <span className="text-sm font-semibold text-muted-foreground">
-                                    {filteredThreads.length}
+                                    {!searchQuery && selectedChannelFilter === 'All channels'
+                                        ? (selectedStatusFilter === 'all'
+                                            ? (threadCounts?.all ?? totalThreadsCount)
+                                            : selectedStatusFilter === 'unread'
+                                                ? (threadCounts?.unread ?? filteredThreads.length)
+                                                : selectedStatusFilter === 'open'
+                                                    ? (threadCounts?.open ?? filteredThreads.length)
+                                                    : (threadCounts?.resolved ?? filteredThreads.length))
+                                        : filteredThreads.length}
                                 </span>
                             </div>
                             <div className="flex items-center gap-1.5">

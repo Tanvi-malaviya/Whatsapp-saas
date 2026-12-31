@@ -55,7 +55,7 @@ export default function AIAgent({
     const [agentEnabled, setAgentEnabled] = useState<boolean>(settings.enabled ?? false);
     const [provider, setProvider] = useState<'openai' | 'anthropic' | 'gemini' | 'groq'>(settings.provider ?? 'openai');
     const [customerApiKey, setCustomerApiKey] = useState<string>(settings.api_key ?? '');
-    const [model, setModel] = useState<string>(settings.model ?? 'gpt-4.1-mini');
+    const [model, setModel] = useState<string>(settings.model ?? 'gpt-6.2-sol');
     const [primaryLanguage, setPrimaryLanguage] = useState<string>(settings.language ?? 'multilingual');
     const [systemPrompt, setSystemPrompt] = useState<string>(settings.system_prompt ?? 'Help our customers using the uploaded business documents. Offer human support if information is missing.');
     const [temperature, setTemperature] = useState<string>(String(settings.temperature ?? '0.4'));
@@ -74,7 +74,7 @@ export default function AIAgent({
         setAgentEnabled(settings.enabled ?? false);
         setProvider(settings.provider ?? 'openai');
         setCustomerApiKey(settings.api_key ?? '');
-        setModel(settings.model ?? 'gpt-4.1-mini');
+        setModel(settings.model ?? 'gpt-6.2-sol');
         setPrimaryLanguage(settings.language ?? 'multilingual');
         setSystemPrompt(settings.system_prompt ?? 'Help our customers using the uploaded business documents. Offer human support if information is missing.');
         setTemperature(String(settings.temperature ?? '0.4'));
@@ -118,7 +118,7 @@ export default function AIAgent({
             setAgentEnabled(false);
             setProvider('openai');
             setCustomerApiKey('');
-            setModel('gpt-4.1-mini');
+            setModel('gpt-6.2-sol');
             setPrimaryLanguage('multilingual');
             setSystemPrompt('Help our customers using the uploaded business documents. Offer human support if information is missing.');
             setTemperature('0.4');
@@ -353,7 +353,7 @@ export default function AIAgent({
                                             type="button"
                                             onClick={() => {
                                                 setProvider('openai');
-                                                setModel('gpt-4.1-mini');
+                                                setModel('gpt-6.2-sol');
                                             }}
                                             className={`p-2 rounded-lg border text-left transition-all cursor-pointer ${
                                                 provider === 'openai'
@@ -362,14 +362,14 @@ export default function AIAgent({
                                             }`}
                                         >
                                             <div className="text-xs">OpenAI (GPT)</div>
-                                            <div className="text-[10px] text-muted-foreground font-normal">GPT-4o, GPT-4o Mini</div>
+                                            <div className="text-[10px] text-muted-foreground font-normal">GPT-6.2 Sol, GPT-6.3 Astra</div>
                                         </button>
 
                                         <button
                                             type="button"
                                             onClick={() => {
                                                 setProvider('anthropic');
-                                                setModel('claude-sonnet-4-20250514');
+                                                setModel('claude-sonnet-5-6');
                                             }}
                                             className={`p-2 rounded-lg border text-left transition-all cursor-pointer ${
                                                 provider === 'anthropic'
@@ -378,14 +378,14 @@ export default function AIAgent({
                                             }`}
                                         >
                                             <div className="text-xs">Anthropic (Claude)</div>
-                                            <div className="text-[10px] text-muted-foreground font-normal">Claude 3.5 / 3.7 Sonnet</div>
+                                            <div className="text-[10px] text-muted-foreground font-normal">Claude Sonnet / Opus 5.6</div>
                                         </button>
 
                                         <button
                                             type="button"
                                             onClick={() => {
                                                 setProvider('gemini');
-                                                setModel('gemini-2.5-flash');
+                                                setModel('gemini-3.8-flash');
                                             }}
                                             className={`p-2 rounded-lg border text-left transition-all cursor-pointer ${
                                                 provider === 'gemini'
@@ -394,7 +394,7 @@ export default function AIAgent({
                                             }`}
                                         >
                                             <div className="text-xs">Google (Gemini)</div>
-                                            <div className="text-[10px] text-muted-foreground font-normal">Gemini 2.5 Flash, 1.5 Pro</div>
+                                            <div className="text-[10px] text-muted-foreground font-normal">Gemini 3.8 Flash, 3.1 Pro</div>
                                         </button>
 
                                         <button
@@ -466,25 +466,49 @@ export default function AIAgent({
                                         >
                                             {provider === 'openai' && (
                                                 <>
-                                                    <option value="gpt-4.1-mini">GPT-4.1 Mini (Latest Fast &amp; Cost-Effective)</option>
-                                                    <option value="gpt-4.1">GPT-4.1 (Latest Flagship)</option>
-                                                    <option value="gpt-4.1-nano">GPT-4.1 Nano (Ultra Fast &amp; Low Cost)</option>
-                                                    <option value="gpt-4o">GPT-4o (Multimodal)</option>
-                                                    <option value="gpt-4o-mini">GPT-4o Mini (Legacy Fast)</option>
+                                                    <optgroup label="Latest (GPT-6 Series)">
+                                                        <option value="gpt-6.2-sol">GPT-6.2 Sol (Balanced &amp; Recommended)</option>
+                                                        <option value="gpt-6.3-astra">GPT-6.3 Astra (Flagship Reasoning)</option>
+                                                        <option value="gpt-6.1-terra">GPT-6.1 Terra (Fast &amp; Multimodal)</option>
+                                                        <option value="gpt-6-luna">GPT-6 Luna (Ultra Low Cost)</option>
+                                                    </optgroup>
+                                                    <optgroup label="Stable &amp; Widely Supported">
+                                                        <option value="gpt-4.1">GPT-4.1</option>
+                                                        <option value="gpt-4.1-mini">GPT-4.1 Mini (Fast &amp; Cost-Effective)</option>
+                                                        <option value="gpt-4.1-nano">GPT-4.1 Nano</option>
+                                                        <option value="gpt-4o">GPT-4o</option>
+                                                        <option value="gpt-4o-mini">GPT-4o Mini</option>
+                                                    </optgroup>
                                                 </>
                                             )}
                                             {provider === 'anthropic' && (
                                                 <>
-                                                    <option value="claude-sonnet-4-20250514">Claude Sonnet 4 (Latest)</option>
-                                                    <option value="claude-3-7-sonnet-20250219">Claude 3.7 Sonnet</option>
-                                                    <option value="claude-3-5-haiku-20241022">Claude 3.5 Haiku (Lightning Fast)</option>
+                                                    <optgroup label="Latest (Claude 5 Series)">
+                                                        <option value="claude-sonnet-5-6">Claude Sonnet 5.6 (Best Speed &amp; Intelligence)</option>
+                                                        <option value="claude-opus-5-6">Claude Opus 5.6 (Most Capable)</option>
+                                                        <option value="claude-haiku-5-5">Claude Haiku 5.5 (Fastest &amp; Low Cost)</option>
+                                                    </optgroup>
+                                                    <optgroup label="Stable &amp; Widely Supported">
+                                                        <option value="claude-sonnet-4-20250514">Claude Sonnet 4</option>
+                                                        <option value="claude-3-7-sonnet-20250219">Claude 3.7 Sonnet</option>
+                                                        <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet</option>
+                                                        <option value="claude-3-5-haiku-20241022">Claude 3.5 Haiku</option>
+                                                    </optgroup>
                                                 </>
                                             )}
                                             {provider === 'gemini' && (
                                                 <>
-                                                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (Latest Fast &amp; Smart)</option>
-                                                    <option value="gemini-2.5-pro">Gemini 2.5 Pro (Complex Docs &amp; Reasoning)</option>
-                                                    <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                                                    <optgroup label="Latest (Gemini 3 Series)">
+                                                        <option value="gemini-3.8-flash">Gemini 3.8 Flash (Latest Fast &amp; Smart)</option>
+                                                        <option value="gemini-3.6-flash">Gemini 3.6 Flash (Stable)</option>
+                                                        <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (Complex Docs &amp; Reasoning)</option>
+                                                        <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite (Low Cost)</option>
+                                                    </optgroup>
+                                                    <optgroup label="Stable &amp; Widely Supported">
+                                                        <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                                                        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite</option>
+                                                        <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+                                                    </optgroup>
                                                 </>
                                             )}
                                             {provider === 'groq' && (
